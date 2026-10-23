@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarClock, IndianRupee, MapPin, PlugZap, ShieldCheck } from "lucide-react";
 import { FooterLogo } from "@/components/footer-logo";
-import { Logo } from "@/components/logo";
+import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -33,21 +33,7 @@ const cta = "h-12 rounded-lg px-6 text-base active:scale-[0.97] transition-trans
 export default function Home() {
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/75 backdrop-blur-xl">
-        <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" aria-label="Jeev home">
-            <Logo />
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/search" className={cn(buttonVariants({ variant: "ghost" }), "hidden h-10 px-4 sm:inline-flex")}>
-              Find a charger
-            </Link>
-            <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4")}>
-              Log in
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1">
         {/* Hero */}

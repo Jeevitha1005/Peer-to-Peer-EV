@@ -53,6 +53,26 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export const SEARCH_RADII_KM = [1, 2, 5, 10, 25] as const;
 
+export type BookingStatusName =
+  | "PENDING_PAYMENT"
+  | "PENDING_VERIFICATION"
+  | "CONFIRMED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "EXPIRED"
+  | "PAYMENT_REJECTED";
+
+/** tone: amber while waiting on someone, emerald when good, muted when over. */
+export const BOOKING_STATUS: Record<BookingStatusName, { label: string; tone: "warning" | "success" | "muted" | "error" }> = {
+  PENDING_PAYMENT: { label: "Waiting for payment", tone: "warning" },
+  PENDING_VERIFICATION: { label: "Verifying payment", tone: "warning" },
+  CONFIRMED: { label: "Confirmed", tone: "success" },
+  COMPLETED: { label: "Completed", tone: "muted" },
+  CANCELLED: { label: "Cancelled", tone: "muted" },
+  EXPIRED: { label: "Expired", tone: "muted" },
+  PAYMENT_REJECTED: { label: "Payment not received", tone: "error" },
+};
+
 /** Only allow same-site relative paths as a post-login redirect. */
 export function safeNext(next: string | null | undefined): string | null {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return null;
