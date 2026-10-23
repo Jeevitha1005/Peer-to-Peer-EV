@@ -1,4 +1,8 @@
 allowBuilds:
   esbuild: true
+  prisma: true
+  "@prisma/engines": true
+  "@prisma/client": true
   sharp: false
   unrs-resolver: false
+  workerd: false

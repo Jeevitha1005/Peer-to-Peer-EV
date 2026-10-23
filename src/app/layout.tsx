@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: "Book a neighbour's EV charger or parking spot by the half hour and pay them directly with UPI.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${inter.variable} ${outfit.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
