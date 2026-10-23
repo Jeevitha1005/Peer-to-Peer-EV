@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 
-export function LogoutButton({ className }: { className?: string }) {
+/** compact: icon only on phones, text from sm up. */
+export function LogoutButton({ className, compact = false }: { className?: string; compact?: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
@@ -26,7 +27,7 @@ export function LogoutButton({ className }: { className?: string }) {
   return (
     <Button variant="outline" className={className ?? "h-10 px-4"} onClick={logout} disabled={pending}>
       <LogOut strokeWidth={1.75} />
-      {pending ? "Logging out…" : "Log out"}
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{pending ? "Logging out…" : "Log out"}</span>
     </Button>
   );
 }

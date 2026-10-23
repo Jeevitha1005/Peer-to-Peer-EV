@@ -12,6 +12,19 @@ export function formatDateTime(iso: string | Date): string {
   return toIST(iso).toFormat("ccc d LLL, h:mm a");
 }
 
+/** 480 → "8:00 AM", 1440 → "12:00 AM (midnight)" style labels for opening hours. */
+export function minuteToLabel(minute: number): string {
+  if (minute >= 1440) return "Midnight";
+  return DateTime.fromObject({ hour: Math.floor(minute / 60), minute: minute % 60 }).toFormat("h:mm a");
+}
+
+/** "1h 30m", "30m", "2h" */
+export function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? `${h}h` : "", m ? `${m}m` : ""].filter(Boolean).join(" ") || "0m";
+}
+
 /** "Fri 24 Oct, 2:30 PM – 4:00 PM" */
 export function formatSlotRange(startIso: string | Date, endIso: string | Date): string {
   return `${formatDateTime(startIso)} – ${toIST(endIso).toFormat("h:mm a")}`;

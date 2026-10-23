@@ -26,7 +26,11 @@ const schema = z.object({
 
   // Gmail
   GMAIL_USER: z.email(),
-  GMAIL_APP_PASSWORD: z.string().regex(/^[a-z]{16}$/i, "must be the 16-letter app password, no spaces"),
+  // Google shows the app password as "abcd efgh ijkl mnop"; accept it with or without spaces.
+  GMAIL_APP_PASSWORD: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ""))
+    .pipe(z.string().regex(/^[a-z]{16}$/i, "must be the 16-letter app password")),
   MAIL_FROM_NAME: z.string().min(1).default("Jeev EV"),
 
   // Auto-verify from bank emails

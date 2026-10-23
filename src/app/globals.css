@@ -150,6 +150,80 @@
   background-image: linear-gradient(135deg, var(--primary), var(--primary-dark));
 }
 
+/* ── Map pins (Leaflet divIcons) ── */
+.leaflet-container {
+  font-family: inherit;
+  background: var(--muted);
+}
+.price-pin {
+  display: flex;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.15);
+  animation: pin-drop 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 150ms ease-out;
+}
+.price-pin:hover {
+  transform: scale(1.08);
+}
+.price-pin.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+.you-pin {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--primary);
+  border: 3px solid var(--card);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.3);
+}
+.you-pin::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  background: var(--primary);
+  animation: you-pulse 1.8s ease-out infinite;
+}
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes you-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .price-pin,
+  .you-pin::after {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

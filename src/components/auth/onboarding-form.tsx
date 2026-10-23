@@ -34,9 +34,11 @@ function Field(props: { id: string; label: string; hint?: string; children: Reac
   );
 }
 
-export function OnboardingForm({ user }: Props) {
+/** First-login onboarding, and (mode="profile") the provider's profile page. */
+export function OnboardingForm({ user, mode = "onboarding" }: Props & { mode?: "onboarding" | "profile" }) {
   const router = useRouter();
   const isProvider = user.role === "PROVIDER";
+  const isProfile = mode === "profile";
   const [form, setForm] = useState({
     fullName: user.fullName ?? "",
     upiVpa: user.upiVpa ?? "",
@@ -66,6 +68,11 @@ export function OnboardingForm({ user }: Props) {
     try {
       await api("/api/me", { method: "PATCH", body });
       toast.success("Profile saved.");
+      if (isProfile) {
+        setPending(false);
+        router.refresh();
+        return;
+      }
       router.replace(ROLE_HOME[user.role]);
       router.refresh();
     } catch (err) {
@@ -76,8 +83,10 @@ export function OnboardingForm({ user }: Props) {
 
   return (
     <>
-      <p className="text-sm font-medium text-primary">{ROLE_LABEL[user.role]}</p>
-      <h1 className="mt-1 text-2xl font-semibold">{isProvider ? "Set up your provider profile" : "Welcome to Jeev"}</h1>
+      <p className="text-sm font-medium text-primary">{isProfile ? user.email : ROLE_LABEL[user.role]}</p>
+      <h1 className="mt-1 text-2xl font-semibold">
+        {isProfile ? "Your profile" : isProvider ? "Set up your provider profile" : "Welcome to Jeev"}
+      </h1>
       <p className="mt-1.5 text-sm text-muted-foreground">
         {isProvider
           ? "Drivers pay this UPI ID directly. Jeev never handles the money."
@@ -108,12 +117,14 @@ export function OnboardingForm({ user }: Props) {
 
         <FormError message={error} />
         <Button type="submit" disabled={pending} className="bg-brand-gradient h-11 w-full text-base transition-transform duration-150 hover:opacity-95 active:scale-[0.97]">
-          {pending ? "Saving…" : "Save and continue"}
+          {pending ? "Saving…" : isProfile ? "Save profile" : "Save and continue"}
         </Button>
       </form>
-      <div className="mt-4 flex justify-center">
-        <LogoutButton className="h-10 border-0 px-4 text-muted-foreground shadow-none" />
-      </div>
+      {!isProfile && (
+        <div className="mt-4 flex justify-center">
+          <LogoutButton className="h-10 border-0 px-4 text-muted-foreground shadow-none" />
+        </div>
+      )}
     </>
   );
 }
