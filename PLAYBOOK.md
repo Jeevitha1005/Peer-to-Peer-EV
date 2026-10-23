@@ -6,7 +6,7 @@
 > `ARCHITECTURE.md` decides WHAT to build. This file decides HOW, IN WHAT ORDER, and HOW MUCH TO TEST.
 
 **Project:** Jeev, an EV charging / parking-spot sharing website (college mini project, small demo, not a hackathon).
-**Status:** Phases 0–1 done (scaffold + landing page). Next: Phase 2.
+**Status:** Phases 0–3 coded (scaffold, DB schema + migration + seed, email/worker/OTP login). Migration + seed + live OTP need a filled .env. Next: Phase 4.
 **Budget:** ₹0. Every tool is free with no credit card. **Never add a paid service.**
 
 ---

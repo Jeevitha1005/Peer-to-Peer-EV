@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarClock, IndianRupee, MapPin, PlugZap, ShieldCheck } from "lucide-react";
+import { FooterLogo } from "@/components/footer-logo";
 import { Logo } from "@/components/logo";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -167,10 +168,8 @@ export default function Home() {
 
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          {/* The footer logo becomes the hidden Developer trigger in Phase 3 (5 taps within 3 s). */}
-          <span id="footer-logo" className="w-fit select-none">
-            <Logo className="text-foreground" />
-          </span>
+          {/* Hidden Developer trigger: 5 taps within 3 s. */}
+          <FooterLogo />
           <p>Jeev · A college mini project. Pay providers directly by UPI.</p>
         </div>
       </footer>
