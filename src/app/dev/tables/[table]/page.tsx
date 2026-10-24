@@ -16,7 +16,7 @@ async function Table({ params }: Params) {
 
 export default function DevTableRoute({ params }: Params) {
   return (
-    <Suspense fallback={<div className="mx-auto mt-10 h-64 w-full max-w-6xl animate-pulse rounded-xl bg-muted" aria-busy="true" />}>
+    <Suspense fallback={<div className="mx-auto mt-10 h-64 w-full max-w-6xl animate-shimmer rounded-xl bg-muted" aria-busy="true" />}>
       <Table params={params} />
     </Suspense>
   );

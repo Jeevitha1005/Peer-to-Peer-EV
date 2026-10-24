@@ -22,7 +22,7 @@ export function StepIndicator({ steps, current, onStepClick }: Props) {
               disabled={!done}
               aria-current={active ? "step" : undefined}
               className={cn(
-                "relative flex h-10 items-center gap-2 rounded-full px-2 text-sm font-medium transition-colors sm:px-3",
+                "relative flex h-11 items-center gap-2 rounded-full px-2 text-sm font-medium transition-colors sm:px-3",
                 active ? "text-accent-foreground" : done ? "text-foreground hover:text-primary" : "text-subtle",
               )}
             >

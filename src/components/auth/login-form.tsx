@@ -75,7 +75,7 @@ export function LoginForm() {
   return (
     <>
       {/* Tapping the logo 5 times within 3 s reveals the hidden Developer tab. */}
-      <button type="button" onClick={onLogoTap} aria-label="Jeev" className="mx-auto mb-6 flex select-none justify-center">
+      <button type="button" onClick={onLogoTap} aria-label="Jeev" className="mx-auto mb-6 flex h-11 items-center justify-center select-none">
         <Logo />
       </button>
 
@@ -86,9 +86,9 @@ export function LoginForm() {
           setError(null);
         }}
       >
-        <TabsList variant="line" className="w-full justify-start border-b">
+        <TabsList variant="line" className="h-auto! w-full justify-start border-b">
           {roles.map((r) => (
-            <TabsTrigger key={r} value={r} className={cn("pb-2 after:hidden", r === "DEVELOPER" && "animate-in duration-300 fade-in")}>
+            <TabsTrigger key={r} value={r} className={cn("min-h-11 pb-2 after:hidden", r === "DEVELOPER" && "animate-in duration-300 fade-in")}>
               {ROLE_LABEL[r]}
               {role === r && (
                 <motion.span

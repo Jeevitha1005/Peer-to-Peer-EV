@@ -45,7 +45,7 @@ export function ProviderBookings() {
 
   return (
     <>
-      <div className="-mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1">
+      <div className="no-scrollbar -mx-1 mt-6 flex gap-2 overflow-x-auto px-1 pb-1">
         {FILTERS.map((f) => (
           <button
             key={f ?? "ALL"}
@@ -53,7 +53,7 @@ export function ProviderBookings() {
             aria-pressed={status === f}
             onClick={() => pickStatus(f)}
             className={cn(
-              "h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
+              "h-11 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
               status === f ? "border-primary bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -66,14 +66,14 @@ export function ProviderBookings() {
         {failed ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <p className="font-medium">Couldn&apos;t load bookings.</p>
-            <Button variant="outline" className="mt-3 h-10 px-4" onClick={load}>
+            <Button variant="outline" className="mt-3 h-11 px-4" onClick={load}>
               Try again
             </Button>
           </div>
         ) : rows === null ? (
           <div className="space-y-3" aria-busy="true" aria-label="Loading bookings">
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+              <div key={i} className="h-24 animate-shimmer rounded-xl bg-muted" />
             ))}
           </div>
         ) : rows.length === 0 ? (

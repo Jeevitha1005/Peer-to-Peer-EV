@@ -11,7 +11,7 @@ export function FooterLogo() {
   const open = useCallback(() => router.push("/login?as=developer"), [router]);
   const onTap = useTapUnlock(open);
   return (
-    <button type="button" onClick={onTap} aria-label="Jeev" className="w-fit cursor-default select-none">
+    <button type="button" onClick={onTap} aria-label="Jeev" className="flex h-11 w-fit cursor-default items-center select-none">
       <Logo className="text-foreground" />
     </button>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -101,9 +101,9 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
         <span className="text-sm text-muted-foreground">{formatINRShort(pricePerHourPaise)} per hour</span>
       </div>
 
-      <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Date">
+      <div className="no-scrollbar -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Date">
         {days.length === 0 && !loadError
-          ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-11 w-20 shrink-0 animate-pulse rounded-lg bg-muted" />)
+          ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-11 w-20 shrink-0 animate-shimmer rounded-lg bg-muted" />)
           : days.map((d) => (
               <button
                 key={d.date}
@@ -128,14 +128,14 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
         {loadError ? (
           <div className="rounded-lg border border-dashed p-6 text-center text-sm">
             <p>Couldn&apos;t load the slots.</p>
-            <Button variant="outline" className="mt-3 h-10 px-4" onClick={() => load(date)}>
+            <Button variant="outline" className="mt-3 h-11 px-4" onClick={() => load(date)}>
               Try again
             </Button>
           </div>
         ) : slots === null ? (
           <div className="grid grid-cols-4 gap-2" aria-busy="true" aria-label="Loading slots">
             {Array.from({ length: 12 }, (_, i) => (
-              <div key={i} className="h-10 animate-pulse rounded-lg bg-muted" />
+              <div key={i} className="h-11 animate-shimmer rounded-lg bg-muted" />
             ))}
           </div>
         ) : slots.length === 0 ? (
@@ -153,11 +153,25 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
                   onClick={() => pickStart(s)}
                   aria-pressed={start?.startAt === s.startAt}
                   className={cn(
-                    "h-10 rounded-lg border text-sm tabular-nums transition-colors duration-150 active:scale-[0.97]",
-                    selected ? "border-primary bg-primary text-primary-foreground" : "hover:border-primary hover:text-primary",
+                    "relative h-11 rounded-lg border text-sm tabular-nums transition-colors duration-150 active:scale-[0.97]",
+                    selected ? "border-primary text-primary-foreground" : "hover:border-primary hover:text-primary",
                   )}
                 >
-                  {s.label}
+                  {/* The selected range grows/shrinks slot by slot as the start or duration changes. */}
+                  <AnimatePresence initial={false}>
+                    {selected && (
+                      <motion.span
+                        key="selected"
+                        aria-hidden
+                        className="absolute inset-0 rounded-[inherit] bg-primary"
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.85 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <span className="relative">{s.label}</span>
                 </button>
               );
             })}
@@ -176,7 +190,7 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
                 aria-pressed={duration === d}
                 onClick={() => setDuration(d)}
                 className={cn(
-                  "h-10 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150",
+                  "h-11 rounded-full border px-3.5 text-sm font-medium transition-colors duration-150",
                   duration === d ? "border-primary bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >

@@ -57,17 +57,17 @@ async function AutoVerify() {
           When a credit alert with the driver&apos;s UTR and the exact amount reaches this inbox, the booking confirms itself. If not, you can always confirm by hand from the dashboard.
         </p>
       </div>
-      <ol className="mt-6 grid gap-3 md:grid-cols-3">
+      <ol className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
         {modes.map(({ icon: Icon, title, body, active }) => (
           <li key={title} className="rounded-xl border bg-card p-5">
             <div className="flex items-center gap-2">
-              <span className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground">
+              <span className="grid size-11 place-items-center rounded-lg bg-accent text-accent-foreground">
                 <Icon className="size-5" strokeWidth={1.75} />
               </span>
               <h2 className="font-semibold">{title}</h2>
               {active && <CircleCheck className="ml-auto size-5 text-success" strokeWidth={1.75} aria-label="Active" />}
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">{body}</p>
+            <p className="mt-3 text-sm break-words text-muted-foreground">{body}</p>
           </li>
         ))}
       </ol>
@@ -78,7 +78,7 @@ async function AutoVerify() {
             No alerts linked to you yet. Set up one of the modes above, then ask someone to pay you ₹1 and submit the UTR.
           </p>
         ) : (
-          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
             {alerts.map((a) => (
               <AlertCard key={a.id} alert={a} showExcerpt={false} />
             ))}
@@ -94,7 +94,7 @@ export default function AutoVerifyPage() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-semibold">Auto-verify payments</h1>
       <p className="mt-1.5 text-muted-foreground">Let Jeev confirm bookings from your bank&apos;s credit alert emails.</p>
-      <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-xl bg-muted" aria-busy="true" />}>
+      <Suspense fallback={<div className="mt-6 h-64 animate-shimmer rounded-xl bg-muted" aria-busy="true" />}>
         <AutoVerify />
       </Suspense>
     </main>

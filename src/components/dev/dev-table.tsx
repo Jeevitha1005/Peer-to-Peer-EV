@@ -86,7 +86,7 @@ export function DevTablePage({ table }: { table: DevTable }) {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-semibold">Tables</h1>
       <p className="mt-1.5 text-muted-foreground">Latest 50 rows, read-only. OTP codes and email-link tokens are redacted.</p>
-      <nav className="-mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Tables">
+      <nav className="no-scrollbar -mx-1 mt-5 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Tables">
         {DEV_TABLES.map((t) => (
           <Link
             key={t}
@@ -101,7 +101,7 @@ export function DevTablePage({ table }: { table: DevTable }) {
           </Link>
         ))}
       </nav>
-      <Suspense fallback={<div className="mt-6 h-64 animate-pulse rounded-xl bg-muted" aria-busy="true" aria-label="Loading rows" />}>
+      <Suspense fallback={<div className="mt-6 h-64 animate-shimmer rounded-xl bg-muted" aria-busy="true" aria-label="Loading rows" />}>
         <Rows table={table} />
       </Suspense>
     </main>

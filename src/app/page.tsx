@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarClock, IndianRupee, MapPin, PlugZap, ShieldCheck } from "lucide-react";
+import { Suspense } from "react";
 import { FooterLogo } from "@/components/footer-logo";
+import { RecentListings, RecentListingsSkeleton } from "@/components/recent-listings";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -108,6 +110,10 @@ export default function Home() {
           </div>
         </section>
 
+        <Suspense fallback={<RecentListingsSkeleton />}>
+          <RecentListings />
+        </Suspense>
+
         {/* How it works */}
         <section id="how-it-works" className="border-t bg-card/50">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
@@ -117,7 +123,7 @@ export default function Home() {
               {steps.map(({ icon: Icon, title, body }, i) => (
                 <li
                   key={title}
-                  className="rounded-xl border bg-card p-6 transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg hover:shadow-foreground/5"
+                  className="rounded-xl border bg-card p-6 card-hover"
                 >
                   <div className="flex items-center justify-between">
                     <span className="grid size-11 place-items-center rounded-lg bg-accent text-accent-foreground">

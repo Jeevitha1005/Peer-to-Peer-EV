@@ -92,7 +92,7 @@ function StatusSkeleton() {
   return (
     <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading status">
       {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+        <div key={i} className="h-24 animate-shimmer rounded-xl bg-muted" />
       ))}
     </div>
   );

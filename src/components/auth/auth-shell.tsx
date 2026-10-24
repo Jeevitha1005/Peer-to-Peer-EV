@@ -10,7 +10,7 @@ export function AuthShell({ children, showLogo = true }: { children: React.React
       />
       <div className="relative w-full max-w-md">
         {showLogo && (
-          <Link href="/" aria-label="Jeev home" className="mb-8 flex justify-center">
+          <Link href="/" aria-label="Jeev home" className="mx-auto mb-8 flex h-11 w-fit items-center justify-center">
             <Logo />
           </Link>
         )}
@@ -23,10 +23,10 @@ export function AuthShell({ children, showLogo = true }: { children: React.React
 export function AuthFormSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Loading">
-      <div className="h-7 w-2/3 animate-pulse rounded-lg bg-muted" />
-      <div className="h-4 w-full animate-pulse rounded-lg bg-muted" />
-      <div className="h-11 w-full animate-pulse rounded-lg bg-muted" />
-      <div className="h-11 w-full animate-pulse rounded-lg bg-muted" />
+      <div className="h-7 w-2/3 animate-shimmer rounded-lg bg-muted" />
+      <div className="h-4 w-full animate-shimmer rounded-lg bg-muted" />
+      <div className="h-11 w-full animate-shimmer rounded-lg bg-muted" />
+      <div className="h-11 w-full animate-shimmer rounded-lg bg-muted" />
     </div>
   );
 }

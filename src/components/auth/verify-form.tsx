@@ -74,7 +74,7 @@ export function VerifyForm() {
 
   return (
     <>
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href={backHref} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" strokeWidth={1.75} />
         Change email
       </Link>

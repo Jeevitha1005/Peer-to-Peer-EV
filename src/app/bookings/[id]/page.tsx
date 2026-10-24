@@ -21,8 +21,8 @@ async function Booking({ params }: Params) {
 function BookingSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading booking">
-      <div className="h-96 animate-pulse rounded-xl bg-muted" />
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
+      <div className="h-96 animate-shimmer rounded-xl bg-muted" />
+      <div className="h-40 animate-shimmer rounded-xl bg-muted" />
     </div>
   );
 }

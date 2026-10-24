@@ -2,9 +2,13 @@
 
 import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
+import { formatINR } from "@/lib/money";
 
-/** Counts from 0 to `value` in ~600 ms (shows the value straight away with reduced motion). */
-export function CountUp({ value, format = (n) => String(n) }: { value: number; format?: (n: number) => string }) {
+/**
+ * Counts from 0 to `value` in ~600 ms (shows the value straight away with reduced motion).
+ * `money` (paise → ₹) is a flag, not a format function: functions can't cross from server to client components.
+ */
+export function CountUp({ value, money = false }: { value: number; money?: boolean }) {
   const reduceMotion = useReducedMotion();
   const [shown, setShown] = useState(0);
 
@@ -21,5 +25,6 @@ export function CountUp({ value, format = (n) => String(n) }: { value: number; f
     return () => cancelAnimationFrame(frame);
   }, [value, reduceMotion]);
 
-  return <>{format(reduceMotion ? value : shown)}</>;
+  const n = reduceMotion ? value : shown;
+  return <>{money ? formatINR(n) : String(n)}</>;
 }

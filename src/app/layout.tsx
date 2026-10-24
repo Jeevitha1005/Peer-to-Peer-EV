@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Outfit } from "next/font/google";
+import { Providers } from "@/components/providers";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -20,10 +21,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${outfit.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        {children}
-        <Toaster position="top-right" duration={4000} />
+    // next-themes sets the "dark" class on <html> before hydration.
+    <html lang="en" className={`${inter.variable} ${outfit.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="flex min-h-full flex-col overflow-x-clip">
+        <Providers>
+          {children}
+          <Toaster position="top-right" duration={4000} />
+        </Providers>
       </body>
     </html>
   );

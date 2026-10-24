@@ -208,7 +208,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <div className="overflow-x-auto pb-2">
+      <div className="no-scrollbar overflow-x-auto pb-2">
         <StepIndicator steps={STEPS} current={step} onStepClick={goTo} />
       </div>
 
@@ -354,7 +354,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                     <section key={section.title} className="rounded-lg border p-4">
                       <div className="flex items-center justify-between">
                         <h3 className="font-semibold">{section.title}</h3>
-                        <Button variant="ghost" className="h-10 px-3" onClick={() => goTo(section.step)}>
+                        <Button variant="ghost" className="h-11 px-3" onClick={() => goTo(section.step)}>
                           <Pencil strokeWidth={1.75} /> Edit
                         </Button>
                       </div>
@@ -371,7 +371,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                   <section className="rounded-lg border p-4">
                     <div className="flex items-center justify-between">
                       <h3 className="font-semibold">Photos</h3>
-                      <Button variant="ghost" className="h-10 px-3" onClick={() => goTo(3)}>
+                      <Button variant="ghost" className="h-11 px-3" onClick={() => goTo(3)}>
                         <Pencil strokeWidth={1.75} /> Edit
                       </Button>
                     </div>

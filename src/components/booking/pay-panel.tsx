@@ -53,7 +53,7 @@ export function PayPanel({ booking, onChange, onExpire }: Props) {
             // eslint-disable-next-line @next/next/no-img-element -- data URL
             <img src={qr} alt={`UPI QR code to pay ${amount} to ${booking.payeeName}`} className="size-44" />
           ) : (
-            <div className="size-44 animate-pulse rounded-lg bg-muted" />
+            <div className="size-44 animate-shimmer rounded-lg bg-muted" />
           )}
           <p className="pb-1 text-center text-xs text-slate-500">Scan with any UPI app</p>
         </div>
@@ -68,7 +68,7 @@ export function PayPanel({ booking, onChange, onExpire }: Props) {
             <span className="min-w-0 flex-1 truncate font-mono text-sm" title={booking.payeeVpa}>
               {booking.payeeVpa}
             </span>
-            <Button variant="outline" className="h-10 shrink-0 px-3" onClick={copyVpa}>
+            <Button variant="outline" className="h-11 shrink-0 px-3" onClick={copyVpa}>
               <Copy strokeWidth={1.75} /> Copy UPI ID
             </Button>
           </div>

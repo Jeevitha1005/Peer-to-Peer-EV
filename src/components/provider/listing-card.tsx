@@ -33,7 +33,7 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
   }
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border bg-card transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg hover:shadow-foreground/5">
+    <article className="flex flex-col overflow-hidden rounded-xl border bg-card card-hover">
       <div className="relative aspect-[16/9] bg-muted">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
@@ -67,28 +67,28 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
           {listing.powerWatts / 1000} kW · {listing.connectorTypes.map((c) => CONNECTOR_LABEL[c]).join(", ")}
         </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            {/* 44 px hit area around a 24 px track. */}
             <button
               type="button"
               role="switch"
               aria-checked={active}
               onClick={toggle}
               disabled={pending}
-              className={cn(
-                "relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-60",
-                active ? "bg-primary" : "bg-muted-foreground/30",
-              )}
+              className="-ml-0.5 flex h-11 w-12 shrink-0 items-center justify-center rounded-full disabled:opacity-60"
             >
-              <span
-                className={cn(
-                  "absolute top-0.5 left-0.5 size-5 rounded-full bg-card shadow transition-transform duration-200 ease-out",
-                  active && "translate-x-5",
-                )}
-              />
+              <span className={cn("relative h-6 w-11 rounded-full transition-colors duration-200", active ? "bg-primary" : "bg-muted-foreground/30")}>
+                <span
+                  className={cn(
+                    "absolute top-0.5 left-0.5 size-5 rounded-full bg-card shadow transition-transform duration-200 ease-out",
+                    active && "translate-x-5",
+                  )}
+                />
+              </span>
             </button>
             Show in search
           </label>
-          <Link href={`/provider/listings/${listing.id}/edit`} className={cn(buttonVariants({ variant: "outline" }), "h-10 px-3")}>
+          <Link href={`/provider/listings/${listing.id}/edit`} className={cn(buttonVariants({ variant: "outline" }), "h-11 px-3")}>
             <Pencil strokeWidth={1.75} /> Edit
           </Link>
         </div>

@@ -122,7 +122,7 @@ export function OnboardingForm({ user, mode = "onboarding" }: Props & { mode?: "
       </form>
       {!isProfile && (
         <div className="mt-4 flex justify-center">
-          <LogoutButton className="h-10 border-0 px-4 text-muted-foreground shadow-none" />
+          <LogoutButton className="h-11 border-0 px-4 text-muted-foreground shadow-none" />
         </div>
       )}
     </>

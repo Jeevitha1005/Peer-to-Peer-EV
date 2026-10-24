@@ -123,7 +123,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
 
         {booking.status === "PENDING_PAYMENT" && isUser && (
           <div className="mt-4 flex justify-center">
-            <Button variant="ghost" className="h-10 px-4 text-muted-foreground" onClick={cancelUnpaid} disabled={cancelling}>
+            <Button variant="ghost" className="h-11 px-4 text-muted-foreground" onClick={cancelUnpaid} disabled={cancelling}>
               {cancelling ? "Cancelling…" : "Cancel this booking"}
             </Button>
           </div>

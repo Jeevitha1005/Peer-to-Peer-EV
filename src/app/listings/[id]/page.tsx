@@ -40,7 +40,7 @@ async function ListingDetail({ params }: Params) {
         </div>
       )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold">{listing.title}</h1>
           <p className="mt-2 flex items-start gap-1.5 text-muted-foreground">
@@ -93,14 +93,14 @@ async function ListingDetail({ params }: Params) {
 function DetailSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading charger">
-      <div className="mt-4 aspect-[21/9] animate-pulse rounded-xl bg-muted" />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px]">
+      <div className="mt-4 aspect-[21/9] animate-shimmer rounded-xl bg-muted" />
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="space-y-3">
-          <div className="h-8 w-2/3 animate-pulse rounded-lg bg-muted" />
-          <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
-          <div className="h-24 w-full animate-pulse rounded-lg bg-muted" />
+          <div className="h-8 w-2/3 animate-shimmer rounded-lg bg-muted" />
+          <div className="h-4 w-1/2 animate-shimmer rounded bg-muted" />
+          <div className="h-24 w-full animate-shimmer rounded-lg bg-muted" />
         </div>
-        <div className="h-80 animate-pulse rounded-xl bg-muted" />
+        <div className="h-80 animate-shimmer rounded-xl bg-muted" />
       </div>
     </div>
   );
@@ -111,7 +111,7 @@ export default function ListingPage({ params }: Params) {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
-        <Link href="/search" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <Link href="/search" className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" strokeWidth={1.75} /> All chargers
         </Link>
         <Suspense fallback={<DetailSkeleton />}>

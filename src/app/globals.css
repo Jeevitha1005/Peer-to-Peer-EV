@@ -224,9 +224,129 @@
   }
 }
 
+/* ── Interaction utilities (PLAYBOOK §7.3–7.4) ── */
+:root {
+  --shadow-lift: 0 14px 28px -10px rgb(15 23 42 / 0.18);
+}
+.dark {
+  --shadow-lift: 0 14px 28px -10px rgb(0 0 0 / 0.55);
+}
+
+/* Card hover: lift −4 px + shadow + scale 1.02 (200 ms ease-out). */
+@utility card-hover {
+  transition:
+    transform 200ms ease-out,
+    box-shadow 200ms ease-out;
+  &:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* Skeleton shimmer for every list/card (never a spinner). Pair with bg-muted. */
+@utility animate-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--card) 60%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* Recently added listings marquee (landing). Duplicated content + translate −50% = seamless loop. */
+@utility animate-marquee {
+  animation: marquee 45s linear infinite;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee:hover .animate-marquee,
+.marquee:focus-within .animate-marquee {
+  animation-play-state: paused;
+}
+
+/* Form error: the border pulses red once when a field becomes invalid (no repeated shaking). */
+@keyframes error-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--error) 55%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--error) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+input[aria-invalid="true"],
+textarea[aria-invalid="true"],
+select[aria-invalid="true"],
+[data-slot="input-otp-slot"][aria-invalid="true"] {
+  animation: error-pulse 450ms ease-out 1;
+}
+
+/* Dark mode map: invert the OSM raster so it sits in the dark UI; pins and controls use tokens. */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6);
+}
+.dark .leaflet-bar a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+/* .leaflet-container prefix: Leaflet's own stylesheet loads later with the same specificity. */
+.dark .leaflet-container .leaflet-control-attribution {
+  background: color-mix(in oklab, var(--card) 85%, transparent);
+  color: var(--muted-foreground);
+}
+.dark .leaflet-container .leaflet-control-attribution a {
+  color: var(--accent-foreground);
+}
+
+/* Horizontal swipe strips (navs, date tabs, filter chips): scroll by touch/trackpad, no scrollbar bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Reduced motion: no movement anywhere; Motion components fade only (MotionConfig reducedMotion="user"). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card-hover:hover {
+    transform: none;
+  }
+  .animate-marquee {
+    animation: none !important;
+  }
+  .marquee {
+    overflow-x: auto;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Visible keyboard focus for custom chips, tabs, switches and links (shadcn controls draw their own ring). */
+  :where(a, button, summary, select, [role="switch"], [role="tab"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;

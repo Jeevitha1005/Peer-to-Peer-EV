@@ -60,6 +60,26 @@ export async function searchNearby(q: { lat: number; lng: number; radiusKm: numb
   }));
 }
 
+export type RecentListingDto = { id: string; title: string; city: string; pricePerHourPaise: number; powerWatts: number; photoUrl: string | null };
+
+/** Landing-page marquee: newest live listings, public fields only. */
+export async function listRecentListings(limit = 10): Promise<RecentListingDto[]> {
+  const rows = await db.listing.findMany({
+    where: { isActive: true },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { id: true, title: true, city: true, pricePerHourPaise: true, powerWatts: true, photos: { orderBy: { sortOrder: "asc" }, take: 1 } },
+  });
+  return rows.map((l) => ({
+    id: l.id,
+    title: l.title,
+    city: l.city,
+    pricePerHourPaise: l.pricePerHourPaise,
+    powerWatts: l.powerWatts,
+    photoUrl: l.photos[0] ? photoUrl(l.photos[0].storagePath) : null,
+  }));
+}
+
 export type PublicListingDto = {
   id: string;
   title: string;

@@ -175,7 +175,7 @@ export function SearchView({ defaultCenter }: Props) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.15fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <section className="order-2 lg:order-1" aria-live="polite">
           <p className="mb-3 text-sm text-muted-foreground">
             {status === "loading"
@@ -189,11 +189,11 @@ export function SearchView({ defaultCenter }: Props) {
             <ul className="space-y-3" aria-busy="true">
               {Array.from({ length: 4 }, (_, i) => (
                 <li key={i} className="flex gap-4 rounded-xl border bg-card p-3">
-                  <div className="size-24 shrink-0 animate-pulse rounded-lg bg-muted" />
+                  <div className="size-24 shrink-0 animate-shimmer rounded-lg bg-muted" />
                   <div className="flex-1 space-y-2 py-1">
-                    <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-                    <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
-                    <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                    <div className="h-4 w-2/3 animate-shimmer rounded bg-muted" />
+                    <div className="h-3 w-1/3 animate-shimmer rounded bg-muted" />
+                    <div className="h-3 w-1/2 animate-shimmer rounded bg-muted" />
                   </div>
                 </li>
               ))}
@@ -239,7 +239,7 @@ export function SearchView({ defaultCenter }: Props) {
                     onMouseEnter={() => setActiveId(r.id)}
                     onFocus={() => setActiveId(r.id)}
                     className={cn(
-                      "flex gap-4 rounded-xl border bg-card p-3 transition duration-200 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-lg hover:shadow-foreground/5",
+                      "flex gap-4 rounded-xl border bg-card p-3 card-hover",
                       activeId === r.id && "border-primary",
                     )}
                   >

@@ -68,7 +68,7 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
               onClick={() => remove(p)}
               disabled={removing === p.id}
               aria-label="Remove photo"
-              className="absolute top-2 right-2 size-10 bg-card/90 backdrop-blur"
+              className="absolute top-2 right-2 size-11 bg-card/90 backdrop-blur"
             >
               <Trash2 strokeWidth={1.75} />
             </Button>

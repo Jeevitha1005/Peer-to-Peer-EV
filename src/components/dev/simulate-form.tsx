@@ -63,7 +63,7 @@ export function SimulateForm({ providers, pending }: Props) {
                     UTR <span className="font-mono">{p.utr}</span> · {p.listingTitle} · {p.providerEmail}
                   </span>
                 </span>
-                <Button className="h-10 px-3" disabled={busy} onClick={() => void simulate({ utr: p.utr, amountRupees: p.amountPaise / 100, providerId: p.providerId })}>
+                <Button className="h-11 px-3" disabled={busy} onClick={() => void simulate({ utr: p.utr, amountRupees: p.amountPaise / 100, providerId: p.providerId })}>
                   Simulate matching alert
                 </Button>
               </li>

@@ -97,7 +97,7 @@ export function ProviderCancel({ bookingId, onDone }: { bookingId: string; onDon
 
   if (!open) {
     return (
-      <Button variant="ghost" className="h-10 px-3 text-muted-foreground" onClick={() => setOpen(true)}>
+      <Button variant="ghost" className="h-11 px-3 text-muted-foreground" onClick={() => setOpen(true)}>
         Cancel booking
       </Button>
     );
@@ -108,10 +108,10 @@ export function ProviderCancel({ bookingId, onDone }: { bookingId: string; onDon
       <p className="text-xs text-muted-foreground">You&apos;ll need to refund the driver yourself on UPI.</p>
       <FormError message={error} />
       <div className="flex gap-2">
-        <Button variant="destructive" className="h-10 px-4" disabled={pending || reason.trim().length < 3} onClick={cancel}>
+        <Button variant="destructive" className="h-11 px-4" disabled={pending || reason.trim().length < 3} onClick={cancel}>
           {pending ? "Cancelling…" : "Cancel and notify driver"}
         </Button>
-        <Button variant="ghost" className="h-10 px-4" disabled={pending} onClick={() => setOpen(false)}>
+        <Button variant="ghost" className="h-11 px-4" disabled={pending} onClick={() => setOpen(false)}>
           Keep booking
         </Button>
       </div>

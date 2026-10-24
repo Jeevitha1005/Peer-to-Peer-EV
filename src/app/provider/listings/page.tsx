@@ -43,10 +43,10 @@ function ListingsSkeleton() {
     <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading listings">
       {Array.from({ length: 3 }, (_, i) => (
         <div key={i} className="overflow-hidden rounded-xl border bg-card">
-          <div className="aspect-[16/9] animate-pulse bg-muted" />
+          <div className="aspect-[16/9] animate-shimmer bg-muted" />
           <div className="space-y-3 p-5">
-            <div className="h-5 w-2/3 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
+            <div className="h-5 w-2/3 animate-shimmer rounded bg-muted" />
+            <div className="h-4 w-1/2 animate-shimmer rounded bg-muted" />
           </div>
         </div>
       ))}

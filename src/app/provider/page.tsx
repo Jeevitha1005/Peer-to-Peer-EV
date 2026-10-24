@@ -33,7 +33,7 @@ async function Dashboard() {
           <div key={s.label} className="rounded-xl border bg-card p-5">
             <p className="text-sm text-muted-foreground">{s.label}</p>
             <p className="mt-1 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
-              {s.money ? <CountUp value={s.value} format={formatINR} /> : <CountUp value={s.value} />}
+              <CountUp value={s.value} money={s.money} />
             </p>
           </div>
         ))}
@@ -48,7 +48,7 @@ async function Dashboard() {
       <section className="mt-10">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">Upcoming bookings</h2>
-          <Link href="/provider/bookings" className="inline-flex h-10 items-center gap-1 text-sm font-medium text-primary">
+          <Link href="/provider/bookings" className="inline-flex h-11 items-center gap-1 text-sm font-medium text-primary">
             All bookings <ArrowRight className="size-4" strokeWidth={1.75} />
           </Link>
         </div>
@@ -81,10 +81,10 @@ function DashboardSkeleton() {
     <div aria-busy="true" aria-label="Loading dashboard">
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div key={i} className="h-24 animate-shimmer rounded-xl bg-muted" />
         ))}
       </div>
-      <div className="mt-10 h-40 animate-pulse rounded-xl bg-muted" />
+      <div className="mt-10 h-40 animate-shimmer rounded-xl bg-muted" />
     </div>
   );
 }

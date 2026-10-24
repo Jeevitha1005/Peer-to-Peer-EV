@@ -34,7 +34,7 @@ async function MyBookings() {
         <li key={b.id}>
           <Link
             href={`/bookings/${b.id}`}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg hover:shadow-foreground/5"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 card-hover"
           >
             <span className="min-w-0">
               <span className="block truncate font-semibold">{b.listingTitle}</span>
@@ -54,7 +54,7 @@ function ListSkeleton() {
   return (
     <div className="mt-8 space-y-3" aria-busy="true" aria-label="Loading bookings">
       {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="h-20 animate-pulse rounded-xl bg-muted" />
+        <div key={i} className="h-20 animate-shimmer rounded-xl bg-muted" />
       ))}
     </div>
   );

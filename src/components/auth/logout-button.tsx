@@ -25,7 +25,7 @@ export function LogoutButton({ className, compact = false }: { className?: strin
   }
 
   return (
-    <Button variant="outline" className={className ?? "h-10 px-4"} onClick={logout} disabled={pending}>
+    <Button variant="outline" className={className ?? "h-11 px-4"} onClick={logout} disabled={pending}>
       <LogOut strokeWidth={1.75} />
       <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{pending ? "Logging out…" : "Log out"}</span>
     </Button>
