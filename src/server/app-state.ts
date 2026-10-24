@@ -23,9 +23,22 @@ export async function clearAppState(key: AppStateKey): Promise<void> {
   await db.appState.deleteMany({ where: { key } });
 }
 
-/** The tunnel URL while a demo is running, otherwise APP_BASE_URL. No trailing slash. */
+const TUNNEL_STALE_MS = 3 * 60_000;
+
+/**
+ * The tunnel URL while a demo is running, otherwise APP_BASE_URL. No trailing slash.
+ * scripts/tunnel.ts stores { url, heartbeatAt } and refreshes it every minute; a stale value
+ * (tunnel crashed, laptop slept) is ignored so emails never link to a dead tunnel.
+ */
 export async function getPublicBaseUrl(): Promise<string> {
   const value = await getAppState("public_base_url");
-  const url = typeof value === "string" && value ? value : env.APP_BASE_URL;
+  let url = env.APP_BASE_URL;
+  if (typeof value === "string" && value) {
+    url = value;
+  } else if (value && typeof value === "object" && !Array.isArray(value)) {
+    const { url: tunnelUrl, heartbeatAt } = value as { url?: unknown; heartbeatAt?: unknown };
+    const fresh = typeof heartbeatAt === "string" && Date.now() - Date.parse(heartbeatAt) < TUNNEL_STALE_MS;
+    if (typeof tunnelUrl === "string" && fresh) url = tunnelUrl;
+  }
   return url.replace(/\/+$/, "");
 }
