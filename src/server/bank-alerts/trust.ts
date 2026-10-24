@@ -7,6 +7,26 @@ export function domainOf(address: string | null | undefined): string | null {
   return address && at >= 0 ? address.slice(at + 1).toLowerCase() : null;
 }
 
+/**
+ * "you+provider@gmail.com" and "you@gmail.com" are the same inbox. Safe for provider binding: an account at
+ * a +alias can only be created by whoever reads that inbox (the OTP goes there).
+ */
+export function inboxKey(address: string): string {
+  const lower = address.trim().toLowerCase();
+  const at = lower.lastIndexOf("@");
+  if (at < 0) return lower;
+  return `${lower.slice(0, at).split("+")[0]}${lower.slice(at)}`;
+}
+
+export function sameInbox(a: string | null | undefined, b: string | null | undefined): boolean {
+  return Boolean(a && b && inboxKey(a) === inboxKey(b));
+}
+
+/** X-Forwarded-For lists addresses ("provider@gmail.com project@gmail.com"); true if any is the provider's inbox. */
+export function forwardedForIncludes(forwardedFor: string | null, providerEmail: string): boolean {
+  return (forwardedFor ?? "").split(/[\s,]+/).some((addr) => sameInbox(addr.replace(/^<|>$/g, ""), providerEmail));
+}
+
 /** alerts.hdfcbank.net is trusted when hdfcbank.net is listed (a listed domain or its subdomain). */
 export function isBankDomain(fromDomain: string | null, bankDomains: string[]): boolean {
   if (!fromDomain) return false;

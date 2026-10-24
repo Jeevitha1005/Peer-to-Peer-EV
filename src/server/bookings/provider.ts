@@ -1,6 +1,6 @@
 import "server-only";
 import { DateTime } from "luxon";
-import type { BookingStatus } from "@/generated/prisma/client";
+import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { IST } from "@/lib/time";
 import { db } from "@/server/db";
 
@@ -17,20 +17,20 @@ export type ProviderBookingDto = {
   utr: string | null;
   utrSubmittedAt: string | null;
   cancelReason: string | null;
+  /** CONFIRMED and not yet ended, by the server clock (never the browser's). */
+  cancellable: boolean;
 };
 
-export async function listProviderBookings(providerId: string, status?: BookingStatus): Promise<ProviderBookingDto[]> {
-  const rows = await db.booking.findMany({
-    where: { providerId, ...(status ? { status } : {}) },
-    orderBy: { startAt: status === "CONFIRMED" ? "asc" : "desc" },
-    take: 200,
-    include: {
-      listing: { select: { title: true } },
-      user: { select: { fullName: true, email: true } },
-      payment: { select: { utr: true, submittedAt: true } },
-    },
-  });
-  return rows.map((b) => ({
+const bookingInclude = {
+  listing: { select: { title: true } },
+  user: { select: { fullName: true, email: true } },
+  payment: { select: { utr: true, submittedAt: true } },
+} as const;
+
+type BookingRow = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
+
+function toDto(b: BookingRow, now: number): ProviderBookingDto {
+  return {
     id: b.id,
     reference: b.reference,
     status: b.status,
@@ -43,7 +43,30 @@ export async function listProviderBookings(providerId: string, status?: BookingS
     utr: b.payment?.utr ?? null,
     utrSubmittedAt: b.payment?.submittedAt.toISOString() ?? null,
     cancelReason: b.cancelReason,
-  }));
+    cancellable: b.status === "CONFIRMED" && b.endAt.getTime() > now,
+  };
+}
+
+export async function listUpcomingProviderBookings(providerId: string, limit = 5): Promise<ProviderBookingDto[]> {
+  const now = new Date();
+  const rows = await db.booking.findMany({
+    where: { providerId, status: "CONFIRMED", endAt: { gt: now } },
+    orderBy: { startAt: "asc" },
+    take: limit,
+    include: bookingInclude,
+  });
+  return rows.map((b) => toDto(b, now.getTime()));
+}
+
+export async function listProviderBookings(providerId: string, status?: BookingStatus): Promise<ProviderBookingDto[]> {
+  const rows = await db.booking.findMany({
+    where: { providerId, ...(status ? { status } : {}) },
+    orderBy: { startAt: status === "CONFIRMED" ? "asc" : "desc" },
+    take: 200,
+    include: bookingInclude,
+  });
+  const now = Date.now();
+  return rows.map((b) => toDto(b, now));
 }
 
 export type ProviderSummaryDto = {

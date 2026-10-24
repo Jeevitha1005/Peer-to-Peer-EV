@@ -34,33 +34,35 @@ export function SearchView({ defaultCenter }: Props) {
   const [you, setYou] = useState<[number, number] | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(5);
   const [connector, setConnector] = useState<ConnectorName | null>(null);
-  const [results, setResults] = useState<NearbyListingDto[]>([]);
-  const [status, setStatus] = useState<Status>("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
+  // Each response is tagged with the query it answers; "loading" = the latest answer is for an older query.
+  const requestKey = `${center.lat},${center.lng},${radiusKm},${connector ?? ""},${reloadKey}`;
+  const [answer, setAnswer] = useState<{ key: string; ok: boolean; items: NearbyListingDto[] } | null>(null);
+  const status: Status = !answer || answer.key !== requestKey ? "loading" : answer.ok ? "ready" : "error";
+  const results = useMemo(() => (answer?.ok ? answer.items : []), [answer]);
+
   useEffect(() => {
     const ctrl = new AbortController();
-    setStatus("loading");
     const q = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radiusKm: String(radiusKm) });
     if (connector) q.set("connector", connector);
     fetch(`/api/listings/nearby?${q}`, { signal: ctrl.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
-        setResults((await res.json()) as NearbyListingDto[]);
-        setStatus("ready");
+        setAnswer({ key: requestKey, ok: true, items: (await res.json()) as NearbyListingDto[] });
       })
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) {
           console.warn("search failed", err);
-          setStatus("error");
+          setAnswer({ key: requestKey, ok: false, items: [] });
         }
       });
     return () => ctrl.abort();
-  }, [center, radiusKm, connector, reloadKey]);
+  }, [center, radiusKm, connector, requestKey]);
 
   const locateMe = useCallback(() => {
     if (!window.isSecureContext || !("geolocation" in navigator)) {

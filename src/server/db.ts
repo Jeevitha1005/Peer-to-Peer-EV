@@ -3,7 +3,11 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { env } from "@/server/env";
 
 function createClient() {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: 5 }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: 5 }),
+    // Prisma's 5 s default is tight for ~8 round trips to a Supabase region abroad (e.g. UTR submit).
+    transactionOptions: { maxWait: 5_000, timeout: 15_000 },
+  });
 }
 
 // Reuse one client across hot reloads in dev so we don't exhaust the pooler.

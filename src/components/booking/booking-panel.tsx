@@ -2,7 +2,7 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
@@ -28,27 +28,32 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
 
-  const load = useCallback(
-    async (forDate: string | null) => {
-      setSlots(null);
-      setLoadError(false);
-      setStart(null);
-      try {
-        const q = forDate ? `?${new URLSearchParams({ date: forDate })}` : "";
-        const res = await api<SlotsResponse>(`/api/listings/${listingId}/slots${q}`);
+  // `n` forces a refetch of the same date (retry, or after "slot just taken").
+  const [request, setRequest] = useState<{ date: string | null; n: number }>({ date: null, n: 0 });
+  const seq = useRef(0);
+
+  // Only the newest request may update the grid (fast date taps can resolve out of order).
+  useEffect(() => {
+    const id = ++seq.current;
+    const q = request.date ? `?${new URLSearchParams({ date: request.date })}` : "";
+    api<SlotsResponse>(`/api/listings/${listingId}/slots${q}`).then(
+      (res) => {
+        if (id !== seq.current) return;
         setDays(res.days);
         setDate(res.date);
         setSlots(res.slots);
-      } catch {
-        setLoadError(true);
-      }
-    },
-    [listingId],
-  );
+      },
+      () => id === seq.current && setLoadError(true),
+    );
+  }, [listingId, request]);
 
-  useEffect(() => {
-    void load(null);
-  }, [load]);
+  function load(forDate: string | null) {
+    setSlots(null);
+    setLoadError(false);
+    setStart(null);
+    if (forDate) setDate(forDate);
+    setRequest((r) => ({ date: forDate, n: r.n + 1 }));
+  }
 
   function pickStart(slot: Slot) {
     setError(null);
@@ -76,7 +81,7 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
       }
       if (err instanceof ApiError && err.code === "SLOT_UNAVAILABLE") {
         toast.error(err.message);
-        void load(date);
+        load(date);
         return;
       }
       setError(err instanceof ApiError ? err.message : "Couldn't book. Please try again.");
@@ -106,7 +111,7 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
                 role="tab"
                 aria-selected={d.date === date}
                 disabled={!d.open}
-                onClick={() => d.date !== date && void load(d.date)}
+                onClick={() => d.date !== date && load(d.date)}
                 className={cn(
                   "flex h-11 shrink-0 flex-col items-center justify-center rounded-lg border px-3 text-sm leading-tight transition-colors",
                   d.date === date ? "border-primary bg-accent font-semibold text-accent-foreground" : "text-muted-foreground hover:text-foreground",
@@ -123,7 +128,7 @@ export function BookingPanel({ listingId, pricePerHourPaise }: Props) {
         {loadError ? (
           <div className="rounded-lg border border-dashed p-6 text-center text-sm">
             <p>Couldn&apos;t load the slots.</p>
-            <Button variant="outline" className="mt-3 h-10 px-4" onClick={() => void load(date)}>
+            <Button variant="outline" className="mt-3 h-10 px-4" onClick={() => load(date)}>
               Try again
             </Button>
           </div>

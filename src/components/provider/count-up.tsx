@@ -3,16 +3,13 @@
 import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
-/** Counts from 0 to `value` in ~600 ms (instant with reduced motion). */
+/** Counts from 0 to `value` in ~600 ms (shows the value straight away with reduced motion). */
 export function CountUp({ value, format = (n) => String(n) }: { value: number; format?: (n: number) => string }) {
   const reduceMotion = useReducedMotion();
-  const [shown, setShown] = useState(reduceMotion ? value : 0);
+  const [shown, setShown] = useState(0);
 
   useEffect(() => {
-    if (reduceMotion) {
-      setShown(value);
-      return;
-    }
+    if (reduceMotion) return;
     let frame = 0;
     const start = performance.now();
     const tick = (t: number) => {
@@ -24,5 +21,5 @@ export function CountUp({ value, format = (n) => String(n) }: { value: number; f
     return () => cancelAnimationFrame(frame);
   }, [value, reduceMotion]);
 
-  return <>{format(shown)}</>;
+  return <>{format(reduceMotion ? value : shown)}</>;
 }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AlertCard } from "@/components/dev/alert-card";
 import { requirePageRole } from "@/server/auth/guards";
+import { inboxKey, sameInbox } from "@/server/bank-alerts/trust";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
@@ -11,13 +12,13 @@ export const metadata: Metadata = { title: "Auto-verify · Jeev" };
 async function AutoVerify() {
   const user = await requirePageRole("PROVIDER");
   const inbox = env.GMAIL_USER;
-  const modeA = env.INBOX_OWNER_PROVIDER_EMAIL === user.email;
+  const modeA = sameInbox(env.INBOX_OWNER_PROVIDER_EMAIL, user.email);
   const alerts = await db.bankAlert.findMany({
     where: {
       OR: [
         { matchedPayment: { booking: { providerId: user.id } } },
-        { forwardedFor: { contains: user.email, mode: "insensitive" } },
-        { fromAddress: user.email },
+        { forwardedFor: { contains: inboxKey(user.email), mode: "insensitive" } },
+        { fromAddress: inboxKey(user.email) },
       ],
     },
     orderBy: { createdAt: "desc" },

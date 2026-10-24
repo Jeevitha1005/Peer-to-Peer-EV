@@ -6,8 +6,8 @@ type Props = {
   /** Server-time deadline and window start, ISO. */
   endsAt: string;
   startedAt: string;
-  /** serverNow − browserNow, so a wrong phone clock doesn't change the countdown. */
-  clockOffsetMs: number;
+  /** The server's clock when the booking was fetched, so a wrong phone clock doesn't change the countdown. */
+  serverNow: string;
   onExpire?: () => void;
 };
 
@@ -15,24 +15,31 @@ const R = 34;
 const C = 2 * Math.PI * R;
 
 /** Amber ring that empties as the payment window runs out. */
-export function CountdownRing({ endsAt, startedAt, clockOffsetMs, onExpire }: Props) {
+export function CountdownRing({ endsAt, startedAt, serverNow, onExpire }: Props) {
   const end = new Date(endsAt).getTime();
   const total = Math.max(1, end - new Date(startedAt).getTime());
-  const [now, setNow] = useState(() => Date.now() + clockOffsetMs);
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now() + clockOffsetMs), 1000);
-    return () => clearInterval(t);
-  }, [clockOffsetMs]);
+    const offset = new Date(serverNow).getTime() - Date.now();
+    const tick = () => setNow(Date.now() + offset);
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [serverNow]);
 
-  const left = Math.max(0, end - now);
+  const left = now === null ? end - new Date(serverNow).getTime() : Math.max(0, end - now);
   useEffect(() => {
-    if (left === 0) onExpire?.();
-  }, [left, onExpire]);
+    if (now !== null && left === 0) onExpire?.();
+  }, [now, left, onExpire]);
 
-  const mm = Math.floor(left / 60_000);
-  const ss = Math.floor((left % 60_000) / 1000);
-  const fraction = left / total;
+  const safeLeft = Math.max(0, left);
+  const mm = Math.floor(safeLeft / 60_000);
+  const ss = Math.floor((safeLeft % 60_000) / 1000);
+  const fraction = Math.min(1, safeLeft / total);
 
   return (
     <div className="relative size-24 shrink-0" role="timer" aria-label={`${mm} minutes ${ss} seconds left to pay`}>

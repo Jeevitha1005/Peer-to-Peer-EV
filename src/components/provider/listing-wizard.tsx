@@ -96,7 +96,8 @@ function toPayload(d: ListingDraft) {
     lat: d.lat,
     lng: d.lng,
     addressLine: d.addressLine,
-    landmark: d.landmark || undefined,
+    // Send "" (not undefined) so clearing the landmark while editing really clears it.
+    landmark: d.landmark,
     city: d.city,
     pincode: d.pincode,
     accessInstructions: d.accessInstructions,

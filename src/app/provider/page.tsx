@@ -7,18 +7,17 @@ import { PaymentsToCheck } from "@/components/provider/payments-to-check";
 import { formatINR } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 import { requirePageRole } from "@/server/auth/guards";
-import { listProviderBookings, providerSummary } from "@/server/bookings/provider";
+import { listProviderBookings, listUpcomingProviderBookings, providerSummary } from "@/server/bookings/provider";
 
 export const metadata: Metadata = { title: "Dashboard · Jeev" };
 
 async function Dashboard() {
   const user = await requirePageRole("PROVIDER");
-  const [summary, toCheck, confirmed] = await Promise.all([
+  const [summary, toCheck, upcoming] = await Promise.all([
     providerSummary(user.id),
     listProviderBookings(user.id, "PENDING_VERIFICATION"),
-    listProviderBookings(user.id, "CONFIRMED"),
+    listUpcomingProviderBookings(user.id),
   ]);
-  const upcoming = confirmed.filter((b) => new Date(b.endAt).getTime() > Date.now()).slice(0, 5);
 
   const stats = [
     { label: "Payments to check", value: summary.paymentsToCheck, money: false },

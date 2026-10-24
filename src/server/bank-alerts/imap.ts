@@ -4,7 +4,7 @@ import { simpleParser } from "mailparser";
 import { getAppState, setAppState } from "@/server/app-state";
 import { matchAlert } from "@/server/bank-alerts/matcher";
 import { parseBankAlert } from "@/server/bank-alerts/parser";
-import { computeTrust, dmarcPassed, domainOf } from "@/server/bank-alerts/trust";
+import { computeTrust, dmarcPassed, domainOf, isBankDomain } from "@/server/bank-alerts/trust";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 import { log } from "@/server/log";
@@ -29,9 +29,30 @@ async function storeMessage(uid: number, source: Buffer, internalDate: Date | nu
   const fromDomain = domainOf(fromAddress);
   const dmarcPass = dmarcPassed(topHeader(mail.headerLines, "authentication-results"));
   const forwardedFor = topHeader(mail.headerLines, "x-forwarded-for");
-  const fromIsProvider = fromAddress ? Boolean(await db.user.findFirst({ where: { email: fromAddress, role: "PROVIDER" }, select: { id: true } })) : false;
+  // A manual forward comes from the inbox's base address even when the provider logs in as base+tag@….
+  const [fromLocal, fromHost] = fromAddress ? [fromAddress.slice(0, fromAddress.lastIndexOf("@")).split("+")[0], fromDomain] : [null, null];
+  const fromIsProvider =
+    fromLocal && fromHost
+      ? Boolean(
+          await db.user.findFirst({
+            where: {
+              role: "PROVIDER",
+              OR: [{ email: `${fromLocal}@${fromHost}` }, { email: { startsWith: `${fromLocal}+`, endsWith: `@${fromHost}` } }],
+            },
+            select: { id: true },
+          }),
+        )
+      : false;
 
   const parsed = parseBankAlert({ text: mail.text, html: typeof mail.html === "string" ? mail.html : null });
+
+  // Privacy: GMAIL_USER may be a personal inbox (Mode A). Keep only mail that could prove a payment:
+  // a listed bank domain, a provider, a Gmail auto-forward, or text that reads like a credit alert with a UTR.
+  // Unlisted bank domains still land here (as UNTRUSTED) so /dev/alerts can show why they didn't match.
+  const relevant =
+    isBankDomain(fromDomain, env.BANK_SENDER_DOMAINS) || fromIsProvider || Boolean(forwardedFor) || (parsed.isCredit && parsed.utrCandidates.length > 0);
+  if (!relevant) return;
+
   const alert = await db.bankAlert.create({
     data: {
       source: "GMAIL_IMAP",

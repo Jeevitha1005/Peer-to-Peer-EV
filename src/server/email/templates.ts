@@ -169,6 +169,7 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
         {
           rows: [
             ["Reference", p.reference],
+            ["Charger", p.listingTitle],
             ["When", formatSlotRange(p.startAt, p.endAt)],
             ["Address", address],
             ["Provider email", p.providerEmail],

@@ -11,9 +11,9 @@ import { formatINRShort } from "@/lib/money";
 import { upiPayLink } from "@/lib/upi";
 import type { BookingViewDto } from "@/server/bookings/service";
 
-type Props = { booking: BookingViewDto; clockOffsetMs: number; onChange: (b: BookingViewDto) => void; onExpire: () => void };
+type Props = { booking: BookingViewDto; onChange: (b: BookingViewDto) => void; onExpire: () => void };
 
-export function PayPanel({ booking, clockOffsetMs, onChange, onExpire }: Props) {
+export function PayPanel({ booking, onChange, onExpire }: Props) {
   const link = upiPayLink({ vpa: booking.payeeVpa, name: booking.payeeName, amountPaise: booking.amountPaise, reference: booking.reference });
   const [qr, setQr] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ export function PayPanel({ booking, clockOffsetMs, onChange, onExpire }: Props) 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <CountdownRing endsAt={booking.paymentExpiresAt} startedAt={booking.createdAt} clockOffsetMs={clockOffsetMs} onExpire={onExpire} />
+        <CountdownRing endsAt={booking.paymentExpiresAt} startedAt={booking.createdAt} serverNow={booking.serverNow} onExpire={onExpire} />
         <div>
           <p className="text-sm text-muted-foreground">Pay within the time shown to hold your slot</p>
           <p className="mt-1 font-heading text-3xl font-semibold">{amount}</p>

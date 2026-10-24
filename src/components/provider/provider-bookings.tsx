@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StatusChip } from "@/components/booking/status-chip";
 import { PaymentActions, ProviderCancel } from "@/components/provider/payment-actions";
 import { Button } from "@/components/ui/button";
@@ -18,20 +18,30 @@ export function ProviderBookings() {
   const [status, setStatus] = useState<BookingStatusName | null>(null);
   const [rows, setRows] = useState<ProviderBookingDto[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const seq = useRef(0);
 
-  const load = useCallback(async () => {
+  // Only the newest request may update the list (fast filter clicks can resolve out of order).
+  useEffect(() => {
+    const id = ++seq.current;
+    api<ProviderBookingDto[]>(`/api/provider/bookings${status ? `?status=${status}` : ""}`).then(
+      (data) => id === seq.current && setRows(data),
+      () => id === seq.current && setFailed(true),
+    );
+  }, [status, reloadKey]);
+
+  function load() {
     setRows(null);
     setFailed(false);
-    try {
-      setRows(await api<ProviderBookingDto[]>(`/api/provider/bookings${status ? `?status=${status}` : ""}`));
-    } catch {
-      setFailed(true);
-    }
-  }, [status]);
+    setReloadKey((k) => k + 1);
+  }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  function pickStatus(next: BookingStatusName | null) {
+    if (next === status) return;
+    setRows(null);
+    setFailed(false);
+    setStatus(next);
+  }
 
   return (
     <>
@@ -41,7 +51,7 @@ export function ProviderBookings() {
             key={f ?? "ALL"}
             type="button"
             aria-pressed={status === f}
-            onClick={() => setStatus(f)}
+            onClick={() => pickStatus(f)}
             className={cn(
               "h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
               status === f ? "border-primary bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
@@ -56,7 +66,7 @@ export function ProviderBookings() {
         {failed ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <p className="font-medium">Couldn&apos;t load bookings.</p>
-            <Button variant="outline" className="mt-3 h-10 px-4" onClick={() => void load()}>
+            <Button variant="outline" className="mt-3 h-10 px-4" onClick={load}>
               Try again
             </Button>
           </div>
@@ -87,12 +97,12 @@ export function ProviderBookings() {
                 </div>
                 {b.status === "PENDING_VERIFICATION" && (
                   <div className="mt-3">
-                    <PaymentActions bookingId={b.id} amountPaise={b.amountPaise} onDone={() => void load()} />
+                    <PaymentActions bookingId={b.id} amountPaise={b.amountPaise} onDone={load} />
                   </div>
                 )}
-                {b.status === "CONFIRMED" && new Date(b.endAt).getTime() > Date.now() && (
+                {b.cancellable && (
                   <div className="mt-2">
-                    <ProviderCancel bookingId={b.id} onDone={() => void load()} />
+                    <ProviderCancel bookingId={b.id} onDone={load} />
                   </div>
                 )}
               </li>

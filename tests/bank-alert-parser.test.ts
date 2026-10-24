@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseBankAlert } from "@/server/bank-alerts/parser";
+import { forwardedForIncludes, sameInbox } from "@/server/bank-alerts/trust";
 
 // Checkpoint test #2 (PLAYBOOK §2.1). Fixtures are made-up sample texts with fake UTRs (4000000000xx).
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/alerts/${name}.txt`, import.meta.url), "utf8");
@@ -50,6 +51,13 @@ describe("bank alert parser", () => {
     expect(r.parseStatus).toBe("PARSED");
     expect(r.amountPaise).toBe(18000);
     expect(r.utrCandidates).toEqual(["400000000005"]);
+  });
+
+  it("provider binding treats plus-aliases as the same inbox, and nothing else", () => {
+    expect(sameInbox("you@gmail.com", "You+provider@gmail.com")).toBe(true);
+    expect(sameInbox("you@gmail.com", "other+you@gmail.com")).toBe(false);
+    expect(forwardedForIncludes("you@gmail.com project@gmail.com", "you+provider@gmail.com")).toBe(true);
+    expect(forwardedForIncludes("someone@gmail.com project@gmail.com", "you+provider@gmail.com")).toBe(false);
   });
 
   it("strips HTML (tags, styles, &#8377; entity) when there is no plain-text part", () => {

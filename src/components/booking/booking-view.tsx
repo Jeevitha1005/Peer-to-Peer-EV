@@ -28,7 +28,6 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
   const [booking, setBooking] = useState(initial);
   const [celebrate, setCelebrate] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const clockOffsetMs = useRef(new Date(initial.serverNow).getTime() - Date.now()).current;
   const lastStatus = useRef(initial.status);
 
   const apply = useCallback((next: BookingViewDto) => {
@@ -84,7 +83,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
 
         <div className="mt-6">
           {booking.status === "PENDING_PAYMENT" && isUser && (
-            <PayPanel booking={booking} clockOffsetMs={clockOffsetMs} onChange={apply} onExpire={refresh} />
+            <PayPanel booking={booking} onChange={apply} onExpire={refresh} />
           )}
           {booking.status === "PENDING_PAYMENT" && !isUser && (
             <p className="rounded-lg bg-warning/10 p-4 text-sm">

@@ -1,6 +1,7 @@
 // Matches bank alerts to payments waiting for verification (ARCHITECTURE §8.3 "Matcher").
 // Runs from both directions: a new alert (IMAP / simulator) and a new UTR. No "server-only": the worker uses it.
 import type { BankAlert, MatchResult, Payment } from "@/generated/prisma/client";
+import { forwardedForIncludes, sameInbox } from "@/server/bank-alerts/trust";
 import { transition } from "@/server/bookings/state-machine";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
@@ -31,14 +32,15 @@ export function evaluate(alert: BankAlert, payment: PaymentWithBooking): MatchRe
   if (!alert.utrCandidates.includes(payment.utr)) return "NO_PENDING_PAYMENT";
 
   // Provider binding: stops a user replaying a genuine credit alert from their own bank account.
-  const providerEmail = payment.booking.provider.email.toLowerCase();
+  // Plus-aliases count as the provider's inbox (see inboxKey in trust.ts).
+  const providerEmail = payment.booking.provider.email;
   const boundToProvider =
     alert.trust === "BANK_DIRECT"
-      ? env.INBOX_OWNER_PROVIDER_EMAIL === providerEmail
+      ? sameInbox(env.INBOX_OWNER_PROVIDER_EMAIL, providerEmail)
       : alert.trust === "BANK_FORWARDED"
-        ? (alert.forwardedFor ?? "").toLowerCase().includes(providerEmail)
+        ? forwardedForIncludes(alert.forwardedFor, providerEmail)
         : alert.trust === "PROVIDER_FORWARDED"
-          ? (alert.fromAddress ?? "").toLowerCase() === providerEmail
+          ? sameInbox(alert.fromAddress, providerEmail)
           : alert.trust === "SIMULATED";
   if (!boundToProvider) return "PROVIDER_MISMATCH";
 
