@@ -1,34 +1,102 @@
-import { ArrowRight, MapPinPlus, UserRound } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { CountUp } from "@/components/provider/count-up";
+import { PaymentsToCheck } from "@/components/provider/payments-to-check";
+import { formatINR } from "@/lib/money";
+import { formatSlotRange } from "@/lib/time";
+import { requirePageRole } from "@/server/auth/guards";
+import { listProviderBookings, providerSummary } from "@/server/bookings/provider";
 
-const CARDS = [
-  { href: "/provider/listings", icon: MapPinPlus, title: "Your listings", body: "Add a charger, set hours and price, and switch listings on or off." },
-  { href: "/provider/profile", icon: UserRound, title: "Profile & UPI ID", body: "Drivers pay this UPI ID directly. Keep it up to date." },
-];
+export const metadata: Metadata = { title: "Dashboard · Jeev" };
+
+async function Dashboard() {
+  const user = await requirePageRole("PROVIDER");
+  const [summary, toCheck, confirmed] = await Promise.all([
+    providerSummary(user.id),
+    listProviderBookings(user.id, "PENDING_VERIFICATION"),
+    listProviderBookings(user.id, "CONFIRMED"),
+  ]);
+  const upcoming = confirmed.filter((b) => new Date(b.endAt).getTime() > Date.now()).slice(0, 5);
+
+  const stats = [
+    { label: "Payments to check", value: summary.paymentsToCheck, money: false },
+    { label: "Upcoming bookings", value: summary.upcoming, money: false },
+    { label: "Live listings", value: summary.activeListings, money: false },
+    { label: "Confirmed this month", value: summary.confirmedThisMonthPaise, money: true },
+  ];
+
+  return (
+    <>
+      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl border bg-card p-5">
+            <p className="text-sm text-muted-foreground">{s.label}</p>
+            <p className="mt-1 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
+              {s.money ? <CountUp value={s.value} format={formatINR} /> : <CountUp value={s.value} />}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold">Payments to check</h2>
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">Bookings confirm automatically when your bank&apos;s credit email matches. Otherwise, check and confirm here.</p>
+        <PaymentsToCheck items={toCheck} />
+      </section>
+
+      <section className="mt-10">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold">Upcoming bookings</h2>
+          <Link href="/provider/bookings" className="inline-flex h-10 items-center gap-1 text-sm font-medium text-primary">
+            All bookings <ArrowRight className="size-4" strokeWidth={1.75} />
+          </Link>
+        </div>
+        {upcoming.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No confirmed bookings coming up.</p>
+        ) : (
+          <ul className="mt-4 divide-y rounded-xl border bg-card">
+            {upcoming.map((b) => (
+              <li key={b.id}>
+                <Link href={`/bookings/${b.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50">
+                  <span>
+                    <span className="font-medium">{b.userName}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {b.listingTitle} · {formatSlotRange(b.startAt, b.endAt)}
+                    </span>
+                  </span>
+                  <span className="font-semibold">{formatINR(b.amountPaise)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading dashboard">
+      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+        ))}
+      </div>
+      <div className="mt-10 h-40 animate-pulse rounded-xl bg-muted" />
+    </div>
+  );
+}
 
 export default function ProviderHomePage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-semibold">Dashboard</h1>
-      <p className="mt-2 text-muted-foreground">Payments to check and upcoming bookings will show up here.</p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {CARDS.map(({ href, icon: Icon, title, body }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group rounded-xl border bg-card p-6 transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg hover:shadow-foreground/5"
-          >
-            <span className="grid size-11 place-items-center rounded-lg bg-accent text-accent-foreground">
-              <Icon className="size-5" strokeWidth={1.75} />
-            </span>
-            <h2 className="mt-4 flex items-center gap-1.5 text-lg font-semibold">
-              {title}
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} />
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">{body}</p>
-          </Link>
-        ))}
-      </div>
+      <Suspense fallback={<DashboardSkeleton />}>
+        <Dashboard />
+      </Suspense>
     </main>
   );
 }

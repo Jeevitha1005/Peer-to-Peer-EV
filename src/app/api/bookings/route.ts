@@ -1,7 +1,17 @@
 import { bookingCreateSchema } from "@/lib/schemas";
 import { requireRole } from "@/server/auth/guards";
-import { createBooking } from "@/server/bookings/service";
+import { listProviderBookings } from "@/server/bookings/provider";
+import { createBooking, listUserBookings } from "@/server/bookings/service";
+import { db } from "@/server/db";
 import { handle, json } from "@/server/http";
+
+export const GET = handle(async () => {
+  const user = await requireRole();
+  if (user.role === "USER") return json(await listUserBookings(user.id));
+  if (user.role === "PROVIDER") return json(await listProviderBookings(user.id));
+  const rows = await db.booking.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { listing: { select: { title: true } } } });
+  return json(rows.map((b) => ({ id: b.id, reference: b.reference, status: b.status, listingTitle: b.listing.title, startAt: b.startAt, endAt: b.endAt, amountPaise: b.amountPaise })));
+});
 
 // The client sends listingId, startAt and durationMinutes only. The amount is computed on the server.
 export const POST = handle(async (req) => {

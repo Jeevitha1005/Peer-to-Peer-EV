@@ -6,7 +6,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getSession } from "@/server/auth/session";
 
-const ROLE_LINK = { PROVIDER: { href: "/provider", label: "Dashboard" }, DEVELOPER: { href: "/dev", label: "Console" } } as const;
+const ROLE_LINK = {
+  USER: { href: "/bookings", label: "My bookings" },
+  PROVIDER: { href: "/provider", label: "Dashboard" },
+  DEVELOPER: { href: "/dev", label: "Console" },
+} as const;
 
 function LoginLink() {
   return (
@@ -19,15 +23,12 @@ function LoginLink() {
 async function AccountLinks() {
   const session = await getSession();
   if (!session) return <LoginLink />;
-  const role = session.user.role;
-  const link = role === "USER" ? null : ROLE_LINK[role];
+  const link = ROLE_LINK[session.user.role];
   return (
     <>
-      {link && (
-        <Link href={link.href} className={cn(buttonVariants({ variant: "ghost" }), "h-10 px-4")}>
-          {link.label}
-        </Link>
-      )}
+      <Link href={link.href} className={cn(buttonVariants({ variant: "ghost" }), "h-10 px-3 sm:px-4")}>
+        {link.label}
+      </Link>
       <LogoutButton compact className="h-10 px-3" />
     </>
   );

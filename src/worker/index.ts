@@ -1,6 +1,9 @@
 import "dotenv/config";
+import type { EmailTemplate, Prisma } from "@/generated/prisma/client";
 import { setAppState, getPublicBaseUrl } from "@/server/app-state";
+import { transition, type TransitionInput } from "@/server/bookings/state-machine";
 import { db } from "@/server/db";
+import { AppError } from "@/server/errors";
 import { sendMail } from "@/server/email/mailer";
 import { renderEmail } from "@/server/email/templates";
 import { log } from "@/server/log";
@@ -30,6 +33,15 @@ function every(name: string, ms: number, fn: () => Promise<void>) {
 const BACKOFF_MS = [30_000, 120_000, 600_000];
 const MAX_ATTEMPTS = 5;
 
+/** OTP codes and one-click action tokens must not stay readable in the outbox once delivered (or abandoned). */
+function scrubParams(template: EmailTemplate, params: Prisma.JsonValue): { params?: Prisma.InputJsonValue } {
+  if (template === "LOGIN_OTP") return { params: {} };
+  if (template === "PAYMENT_CLAIMED_PROVIDER" && params && typeof params === "object" && !Array.isArray(params)) {
+    return { params: { ...(params as Prisma.InputJsonObject), confirmToken: "[removed]", rejectToken: "[removed]" } };
+  }
+  return {};
+}
+
 async function sendOutbox() {
   const batch = await db.emailOutbox.findMany({
     where: { status: "PENDING", nextAttemptAt: { lte: new Date() } },
@@ -40,8 +52,7 @@ async function sendOutbox() {
   const baseUrl = await getPublicBaseUrl();
 
   for (const email of batch) {
-    // OTP codes must not stay readable in the outbox once delivered.
-    const scrub = email.template === "LOGIN_OTP" ? { params: {} } : {};
+    const scrub = scrubParams(email.template, email.params);
     try {
       const msg = renderEmail(email.template, email.params, baseUrl);
       await sendMail({ to: email.toEmail, ...msg });
@@ -72,9 +83,56 @@ async function heartbeat() {
   await setAppState("worker_heartbeat_at", new Date().toISOString());
 }
 
+// ── Booking jobs: every change goes through transition(); a lost race is just logged ──
+async function safeTransition(input: TransitionInput) {
+  try {
+    await transition(input);
+  } catch (err) {
+    if (err instanceof AppError && err.code === "INVALID_TRANSITION") {
+      log.info("worker.transition_skipped", { bookingId: input.bookingId, to: input.to });
+      return;
+    }
+    throw err;
+  }
+}
+
+const SYSTEM = { type: "SYSTEM" } as const;
+
+async function expirePayments() {
+  const due = await db.booking.findMany({
+    where: { status: "PENDING_PAYMENT", paymentExpiresAt: { lt: new Date() } },
+    select: { id: true },
+    take: 50,
+  });
+  for (const b of due) {
+    await safeTransition({ bookingId: b.id, from: "PENDING_PAYMENT", to: "EXPIRED", actor: SYSTEM, reason: "No UTR within the payment window." });
+  }
+}
+
+async function expireVerifications() {
+  const due = await db.booking.findMany({
+    where: { status: "PENDING_VERIFICATION", verificationExpiresAt: { lt: new Date() } },
+    select: { id: true },
+    take: 50,
+  });
+  for (const b of due) {
+    await safeTransition({ bookingId: b.id, from: "PENDING_VERIFICATION", to: "EXPIRED", actor: SYSTEM, reason: "Payment was not verified in time." });
+  }
+}
+
+async function completeBookings() {
+  const due = await db.booking.findMany({ where: { status: "CONFIRMED", endAt: { lt: new Date() } }, select: { id: true }, take: 50 });
+  for (const b of due) {
+    await safeTransition({ bookingId: b.id, from: "CONFIRMED", to: "COMPLETED", actor: SYSTEM });
+  }
+}
+
 every("outbox", 5_000, sendOutbox);
 every("heartbeat", 10_000, heartbeat);
-log.info("worker.started", { loops: "outbox,heartbeat" });
+every("expire_payments", 60_000, expirePayments);
+every("expire_verifications", 60_000, expireVerifications);
+every("complete", 5 * 60_000, completeBookings);
+log.info("worker.started", { loops: "outbox,heartbeat,expire_payments,expire_verifications,complete" });
 
 async function shutdown() {
   timers.forEach(clearInterval);
