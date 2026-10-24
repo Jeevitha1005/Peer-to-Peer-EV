@@ -23,13 +23,12 @@ export function TrustPanel({ trust }: { trust: ProviderTrustDto }) {
         <h2 id="trust-heading" className="flex items-center gap-2 text-lg font-semibold">
           <ShieldCheck className="size-5 text-primary" strokeWidth={1.75} /> About the provider
         </h2>
-        {trust.trusted ? (
+        {trust.badge === "TRUSTED" && (
           <span className="flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
             <BadgeCheck className="size-4" strokeWidth={1.75} /> Trusted provider
           </span>
-        ) : (
-          <span className="rounded-full border px-3 py-1 text-sm text-muted-foreground">New provider</span>
         )}
+        {trust.badge === "NEW" && <span className="rounded-full border px-3 py-1 text-sm text-muted-foreground">New provider</span>}
       </div>
 
       <dl className="mt-4 grid grid-cols-3 gap-3 text-center">

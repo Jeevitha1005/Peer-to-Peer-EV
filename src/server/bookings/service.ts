@@ -2,7 +2,15 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { DateTime } from "luxon";
 import type { Booking, BookingStatus, Prisma, User } from "@/generated/prisma/client";
-import { isVehicleType, needsOnboarding, socketCount, socketLabel, type VehicleType } from "@/lib/constants";
+import {
+  isVehicleType,
+  needsOnboarding,
+  socketCount,
+  socketLabel,
+  type ReportReasonName,
+  type ReportStatusName,
+  type VehicleType,
+} from "@/lib/constants";
 import { completenessOf } from "@/lib/listing-completeness";
 import { idSchema } from "@/lib/schemas";
 import { IST } from "@/lib/time";
@@ -23,6 +31,7 @@ import { enqueueEmail } from "@/server/email/outbox";
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { log } from "@/server/log";
+import { reportableReasons } from "@/server/reports/eligibility";
 
 /** Statuses that hold a slot. Must match the exclusion constraint's WHERE clause. */
 export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ["PENDING_PAYMENT", "PENDING_VERIFICATION", "CONFIRMED"];
@@ -206,6 +215,8 @@ const viewInclude = {
   payment: { select: { utr: true, status: true, submittedAt: true, verifiedVia: true } },
   events: { orderBy: { createdAt: "asc" }, select: { toStatus: true, actorType: true, reason: true, createdAt: true } },
   review: { select: { rating: true, comment: true } },
+  // Only the booking's own driver can report, so these are always theirs.
+  reports: { select: { reason: true, status: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 },
 } as const;
 
 const vehicleOf = (b: { vehicleType: string }): VehicleType => (isVehicleType(b.vehicleType) ? b.vehicleType : "CAR");
@@ -253,6 +264,10 @@ export type BookingViewDto = {
   review: { rating: number; comment: string } | null;
   /** The driver can rate a COMPLETED booking once. */
   canReview: boolean;
+  /** Reasons the driver may report the provider for right now ([] = no "Report a problem" button). */
+  reportableReasons: ReportReasonName[];
+  /** The driver's own report, if they filed one (USER viewer only). */
+  report: { reason: ReportReasonName; status: ReportStatusName; createdAt: string } | null;
   /** Lets the browser correct its clock for the countdown. Rules never use the browser clock. */
   serverNow: string;
 };
@@ -299,6 +314,9 @@ function toView(b: ViewRow, viewer: BookingViewDto["viewer"]): BookingViewDto {
     events: b.events.map((e) => ({ toStatus: e.toStatus, actorType: e.actorType, reason: e.reason, createdAt: e.createdAt.toISOString() })),
     review: b.review,
     canReview: viewer === "USER" && b.status === "COMPLETED" && !b.review,
+    reportableReasons: viewer === "USER" && b.reports.length === 0 ? reportableReasons({ ...b, hasPayment: Boolean(b.payment) }, new Date()) : [],
+    report:
+      viewer === "USER" && b.reports[0] ? { reason: b.reports[0].reason, status: b.reports[0].status, createdAt: b.reports[0].createdAt.toISOString() } : null,
     serverNow: new Date().toISOString(),
   };
 }

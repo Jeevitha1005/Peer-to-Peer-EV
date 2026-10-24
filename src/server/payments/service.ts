@@ -69,7 +69,8 @@ export async function cancelBooking(user: User, bookingId: string, reason?: stri
     if (booking.status !== "PENDING_PAYMENT") {
       throw new AppError("INVALID_TRANSITION", "Only unpaid bookings can be cancelled here. Email the provider about a paid booking.");
     }
-    await transition({ bookingId, from: "PENDING_PAYMENT", to: "CANCELLED", actor: { type: "USER", id: user.id } });
+    // The reason is optional for drivers; PAYEE_MISMATCH_CANCEL_REASON lets them report the provider afterwards.
+    await transition({ bookingId, from: "PENDING_PAYMENT", to: "CANCELLED", actor: { type: "USER", id: user.id }, reason });
   } else if (user.role === "PROVIDER" && booking.providerId === user.id) {
     if (booking.status !== "CONFIRMED") throw new AppError("INVALID_TRANSITION", "Only confirmed bookings can be cancelled by the provider.");
     if (!reason || reason.trim().length < 3) throw new AppError("VALIDATION_ERROR", "Tell the driver why you're cancelling.");

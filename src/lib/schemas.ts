@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { CONNECTOR_TYPES, MAX_PRICE_PAISE, MAX_SOCKETS, MIN_PRICE_PAISE, PHOTO_KINDS, VEHICLE_TYPES } from "@/lib/constants";
+import {
+  CONNECTOR_TYPES,
+  MAX_PRICE_PAISE,
+  MAX_SOCKETS,
+  MIN_PRICE_PAISE,
+  PHOTO_KINDS,
+  REPORT_REASONS,
+  REPORT_STATUSES,
+  VEHICLE_TYPES,
+} from "@/lib/constants";
 
 // Shared by route handlers (server) and forms (client).
 
@@ -156,6 +165,25 @@ export const bookingCreateSchema = z.object({
   vehicleType: vehicleSchema,
   startAt: z.iso.datetime({ offset: true }),
   durationMinutes: z.number().int().positive(),
+});
+
+export const reportCreateSchema = z.object({
+  reason: z.enum(REPORT_REASONS, "Pick what went wrong."),
+  details: z
+    .string("Tell us what happened.")
+    .trim()
+    .min(10, "Tell us a little more (at least 10 characters).")
+    .max(500, "Keep it under 500 characters."),
+});
+
+export const reportUpdateSchema = z.object({
+  status: z.enum(REPORT_STATUSES, "Pick a status."),
+  developerNote: z.string().trim().max(1000, "Keep the note under 1,000 characters.").optional(),
+});
+
+export const reportListQuerySchema = z.object({
+  status: z.enum(REPORT_STATUSES).optional(),
+  reason: z.enum(REPORT_REASONS).optional(),
 });
 
 export const reviewCreateSchema = z.object({

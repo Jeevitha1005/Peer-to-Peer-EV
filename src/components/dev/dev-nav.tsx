@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/dev", label: "Status", match: ["/dev"], exact: true },
   { href: "/dev/tables/users", label: "Tables", match: ["/dev/tables", "/dev/emails", "/dev/bookings"], exact: false },
   { href: "/dev/alerts", label: "Bank alerts", match: ["/dev/alerts"], exact: false },
+  { href: "/dev/reports", label: "Reports", match: ["/dev/reports"], exact: false },
   { href: "/dev/simulate", label: "Simulate", match: ["/dev/simulate"], exact: false },
   { href: "/dev/parser", label: "Parser", match: ["/dev/parser"], exact: false },
 ];

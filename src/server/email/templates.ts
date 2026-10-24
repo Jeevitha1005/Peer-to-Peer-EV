@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EmailTemplate } from "@/generated/prisma/client";
+import { REPORT_REASON_LABEL, REPORT_REASONS } from "@/lib/constants";
 import { directionsUrl, formatAddress, formatCoords } from "@/lib/geo";
 import { formatINR } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
@@ -56,6 +57,16 @@ export const emailParamSchemas = {
   BOOKING_CANCELLED_USER: z.object({ ...slot, amountPaise: z.number().int(), reason: z.string() }),
   BOOKING_COMPLETED_USER: z.object({ ...slot, amountPaise: z.number().int(), utr: z.string() }),
   DEV_TEST: z.object({ requestedBy: z.string(), requestedAt: z.string() }),
+  // Reports: the reason is a fixed enum; the driver's free-text details never go into any email.
+  REPORT_RECEIVED_USER: z.object({ reference: z.string(), listingTitle: z.string(), bookingId: z.string(), reason: z.enum(REPORT_REASONS) }),
+  REPORT_FILED_PROVIDER: z.object({ reference: z.string(), listingTitle: z.string(), reason: z.enum(REPORT_REASONS) }),
+  REPORT_FILED_DEVELOPER: z.object({
+    reference: z.string(),
+    listingTitle: z.string(),
+    reason: z.enum(REPORT_REASONS),
+    providerEmail: z.string(),
+    openReportsForProvider: z.number().int(),
+  }),
 } satisfies Record<EmailTemplate, z.ZodType>;
 
 export type EmailParams = { [K in EmailTemplate]: z.input<(typeof emailParamSchemas)[K]> };
@@ -235,6 +246,38 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
         { p: "This test email went through the outbox and the worker, so the whole email path is working." },
         { rows: [["Requested by", p.requestedBy], ["Requested at", p.requestedAt]] },
         { button: { label: "Open the developer console", href: `${baseUrl}/dev` } },
+      ]);
+    }
+    case "REPORT_RECEIVED_USER": {
+      const p = emailParamSchemas.REPORT_RECEIVED_USER.parse(rawParams);
+      return withSubject(`We got your report · ${p.reference}`, "Thanks for telling us", [
+        { p: "We've received your report and a person on the Plugo team will look at it. Reports help keep providers honest." },
+        { rows: [["Reference", p.reference], ["Charger", p.listingTitle], ["Problem", REPORT_REASON_LABEL[p.reason]]] },
+        { p: "For refunds, contact the provider directly by email. Plugo doesn't hold money, so it can't refund payments itself." },
+        { button: { label: "View booking", href: `${baseUrl}/bookings/${p.bookingId}`, tone: "muted" } },
+      ]);
+    }
+    case "REPORT_FILED_PROVIDER": {
+      const p = emailParamSchemas.REPORT_FILED_PROVIDER.parse(rawParams);
+      return withSubject(`A driver reported a problem · ${p.reference}`, "A driver reported a problem", [
+        { p: "A driver reported a problem with one of your bookings. The Plugo team will review it. If it's about a payment, check your bank app and reply to the driver." },
+        { rows: [["Reference", p.reference], ["Charger", p.listingTitle], ["Problem", REPORT_REASON_LABEL[p.reason]]] },
+        { button: { label: "Open your bookings", href: `${baseUrl}/provider/bookings` } },
+      ]);
+    }
+    case "REPORT_FILED_DEVELOPER": {
+      const p = emailParamSchemas.REPORT_FILED_DEVELOPER.parse(rawParams);
+      return withSubject(`New provider report: ${REPORT_REASON_LABEL[p.reason]} · ${p.reference}`, "New provider report", [
+        {
+          rows: [
+            ["Reference", p.reference],
+            ["Charger", p.listingTitle],
+            ["Provider", p.providerEmail],
+            ["Problem", REPORT_REASON_LABEL[p.reason]],
+            ["Open reports for this provider", String(p.openReportsForProvider)],
+          ],
+        },
+        { button: { label: "Review in /dev/reports", href: `${baseUrl}/dev/reports` } },
       ]);
     }
     case "BOOKING_COMPLETED_USER": {

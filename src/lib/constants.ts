@@ -89,6 +89,42 @@ export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const MIN_PHOTO_SHORT_EDGE_PX = 720;
 export const MAX_PHOTO_EDGE_PX = 1920;
 
+export const REPORT_REASONS = [
+  "PAYEE_NAME_MISMATCH",
+  "CHARGER_NOT_WORKING",
+  "NOT_AVAILABLE_AT_SLOT",
+  "PAYMENT_NOT_ACKNOWLEDGED",
+  "UNSAFE_SETUP",
+  "OTHER",
+] as const;
+export type ReportReasonName = (typeof REPORT_REASONS)[number];
+
+export const REPORT_REASON_LABEL: Record<ReportReasonName, string> = {
+  PAYEE_NAME_MISMATCH: "The UPI name didn't match the provider",
+  CHARGER_NOT_WORKING: "The charger didn't work",
+  NOT_AVAILABLE_AT_SLOT: "The charger wasn't available at my slot",
+  PAYMENT_NOT_ACKNOWLEDGED: "I paid but the provider didn't acknowledge it",
+  UNSAFE_SETUP: "The setup looked unsafe",
+  OTHER: "Something else",
+};
+
+export const REPORT_STATUSES = ["OPEN", "REVIEWED", "DISMISSED", "ACTION_TAKEN"] as const;
+export type ReportStatusName = (typeof REPORT_STATUSES)[number];
+
+/** What the driver sees about their own report (never anything about other reports). */
+export const REPORT_STATUS_LABEL: Record<ReportStatusName, string> = {
+  OPEN: "We're looking into it",
+  REVIEWED: "Reviewed",
+  DISMISSED: "Closed",
+  ACTION_TAKEN: "Action taken",
+};
+
+/** Reports are accepted up to this many days after the booking's end time. */
+export const REPORT_WINDOW_DAYS = 7;
+
+/** cancelReason stored when the driver cancels from "Name doesn't match? Don't pay — report it". */
+export const PAYEE_MISMATCH_CANCEL_REASON = "Payee name didn't match the provider";
+
 /** Price per hour in paise (₹3 to ₹10). */
 export const MIN_PRICE_PAISE = 300;
 export const MAX_PRICE_PAISE = 1000;

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmedPanel } from "@/components/booking/confirmed-panel";
 import { PayPanel } from "@/components/booking/pay-panel";
+import { ReportSheet } from "@/components/booking/report-sheet";
 import { ReviewForm } from "@/components/booking/review-form";
 import { StatusChip } from "@/components/booking/status-chip";
 import { VerifyingPanel } from "@/components/booking/verifying-panel";
 import { PaymentActions, ProviderCancel } from "@/components/provider/payment-actions";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
-import { BOOKING_STATUS } from "@/lib/constants";
+import { BOOKING_STATUS, PAYEE_MISMATCH_CANCEL_REASON, REPORT_REASON_LABEL, REPORT_STATUS_LABEL, type ReportReasonName } from "@/lib/constants";
 import { formatINR } from "@/lib/money";
 import { formatDateTime, formatDuration, formatSlotRange } from "@/lib/time";
 import type { BookingViewDto } from "@/server/bookings/service";
@@ -63,6 +64,29 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
     }
   }
 
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<ReportReasonName | null>(null);
+
+  /** "Name doesn't match? Don't pay — report it": cancel the unpaid booking, then open the report with that reason. */
+  async function payeeMismatch() {
+    setCancelling(true);
+    try {
+      apply(await api<BookingViewDto>(`/api/bookings/${booking.id}/cancel`, { body: { reason: PAYEE_MISMATCH_CANCEL_REASON } }));
+      toast.success("Booking cancelled. You haven't paid anything.");
+      setReportReason("PAYEE_NAME_MISMATCH");
+      setReportOpen(true);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn't cancel. Please try again.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  function onReported(next: BookingViewDto) {
+    apply(next);
+    setReportOpen(false);
+  }
+
   const isUser = booking.viewer === "USER";
   const isProvider = booking.viewer === "PROVIDER";
 
@@ -84,7 +108,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
 
         <div className="mt-6">
           {booking.status === "PENDING_PAYMENT" && isUser && (
-            <PayPanel booking={booking} onChange={apply} onExpire={refresh} />
+            <PayPanel booking={booking} onChange={apply} onExpire={refresh} onPayeeMismatch={payeeMismatch} busy={cancelling} />
           )}
           {booking.status === "PENDING_PAYMENT" && !isUser && (
             <p className="rounded-lg bg-warning/10 p-4 text-sm">
@@ -145,6 +169,34 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
             <ProviderCancel bookingId={booking.id} onDone={() => void refresh()} />
           </div>
         )}
+
+        {booking.report && (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            You reported: {REPORT_REASON_LABEL[booking.report.reason].toLowerCase()} · {REPORT_STATUS_LABEL[booking.report.status]}
+          </p>
+        )}
+        {booking.reportableReasons.length > 0 && (
+          <div className="mt-4 flex justify-center">
+            <Button
+              variant="ghost"
+              className="h-11 px-4 text-muted-foreground"
+              onClick={() => {
+                setReportReason(null);
+                setReportOpen(true);
+              }}
+            >
+              Report a problem
+            </Button>
+          </div>
+        )}
+        <ReportSheet
+          bookingId={booking.id}
+          reasons={booking.reportableReasons}
+          initialReason={reportReason}
+          open={reportOpen && booking.reportableReasons.length > 0}
+          onOpenChange={setReportOpen}
+          onDone={onReported}
+        />
       </div>
 
       <section className="rounded-xl border bg-card p-6">

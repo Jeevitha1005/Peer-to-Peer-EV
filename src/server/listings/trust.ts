@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/server/db";
 import type { PublicListingDto } from "@/server/listings/search";
+import { countOpenReports, OPEN_REPORTS_HIDE_BADGE } from "@/server/reports/service";
 
 // Trust without KYC (PLAYBOOK §1 rule 6): only facts Plugo can back up — completed bookings,
 // ratings from drivers whose booking actually completed, and what the provider has on file.
@@ -14,6 +15,8 @@ export type ProviderTrustDto = {
   ratingAvg: number | null;
   ratingCount: number;
   trusted: boolean;
+  /** "NEW" for providers still building a record; null = show no badge at all (e.g. 3+ open reports, never shown to drivers). */
+  badge: "TRUSTED" | "NEW" | null;
   checks: { label: string; ok: boolean }[];
   reviews: { rating: number; comment: string; author: string; createdAt: string }[];
 };
@@ -21,7 +24,7 @@ export type ProviderTrustDto = {
 const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || "A driver";
 
 export async function getProviderTrust(listing: PublicListingDto): Promise<ProviderTrustDto> {
-  const [provider, completedBookings, ratings, reviews] = await Promise.all([
+  const [provider, completedBookings, ratings, reviews, openReports] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: listing.providerId }, select: { fullName: true, upiPayeeName: true, createdAt: true } }),
     db.booking.count({ where: { providerId: listing.providerId, status: "COMPLETED" } }),
     db.review.aggregate({ where: { listing: { providerId: listing.providerId } }, _avg: { rating: true }, _count: { _all: true } }),
@@ -31,6 +34,7 @@ export async function getProviderTrust(listing: PublicListingDto): Promise<Provi
       take: 5,
       select: { rating: true, comment: true, createdAt: true, booking: { select: { user: { select: { fullName: true } } } } },
     }),
+    countOpenReports(listing.providerId),
   ]);
 
   const kinds = new Set(listing.photos.map((p) => p.kind));
@@ -41,6 +45,12 @@ export async function getProviderTrust(listing: PublicListingDto): Promise<Provi
   ];
   const ratingCount = ratings._count._all;
   const ratingAvg = ratings._avg.rating;
+  const underReview = openReports >= OPEN_REPORTS_HIDE_BADGE;
+  const trusted =
+    !underReview &&
+    completedBookings >= TRUSTED_MIN_COMPLETED &&
+    (ratingCount === 0 || (ratingAvg ?? 0) >= TRUSTED_MIN_RATING) &&
+    checks.every((c) => c.ok);
 
   return {
     providerName: firstName(provider.fullName),
@@ -48,8 +58,8 @@ export async function getProviderTrust(listing: PublicListingDto): Promise<Provi
     completedBookings,
     ratingAvg,
     ratingCount,
-    trusted:
-      completedBookings >= TRUSTED_MIN_COMPLETED && (ratingCount === 0 || (ratingAvg ?? 0) >= TRUSTED_MIN_RATING) && checks.every((c) => c.ok),
+    trusted,
+    badge: trusted ? "TRUSTED" : underReview ? null : "NEW",
     checks,
     reviews: reviews.map((r) => ({ rating: r.rating, comment: r.comment, author: firstName(r.booking.user.fullName), createdAt: r.createdAt.toISOString() })),
   };

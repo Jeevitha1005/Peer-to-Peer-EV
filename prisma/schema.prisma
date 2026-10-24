@@ -126,6 +126,9 @@ enum EmailTemplate {
   BOOKING_CANCELLED_USER
   BOOKING_COMPLETED_USER
   DEV_TEST
+  REPORT_RECEIVED_USER
+  REPORT_FILED_PROVIDER
+  REPORT_FILED_DEVELOPER
 
   @@map("email_template")
 }
@@ -143,6 +146,26 @@ enum PhotoKind {
   CHARGER
 
   @@map("photo_kind")
+}
+
+enum ReportReason {
+  PAYEE_NAME_MISMATCH
+  CHARGER_NOT_WORKING
+  NOT_AVAILABLE_AT_SLOT
+  PAYMENT_NOT_ACKNOWLEDGED
+  UNSAFE_SETUP
+  OTHER
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+  ACTION_TAKEN
+
+  @@map("report_status")
 }
 
 enum ActionPurpose {
@@ -167,9 +190,11 @@ model User {
 
   sessions         Session[]
   listings         Listing[]
-  bookings         Booking[]     @relation("BookingUser")
-  providerBookings Booking[]     @relation("BookingProvider")
+  bookings         Booking[]        @relation("BookingUser")
+  providerBookings Booking[]        @relation("BookingProvider")
   actionTokens     ActionToken[]
+  reportsFiled     ProviderReport[] @relation("ReportReporter")
+  reportsAgainst   ProviderReport[] @relation("ReportProvider")
 
   @@map("users")
 }
@@ -245,8 +270,8 @@ model Listing {
 }
 
 model ListingPhoto {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  listingId   String   @map("listing_id") @db.Uuid
+  id          String    @id @default(uuid(7)) @db.Uuid
+  listingId   String    @map("listing_id") @db.Uuid
   storagePath String    @map("storage_path")
   kind        PhotoKind @default(CHARGER)
   altText     String    @default("") @map("alt_text")
@@ -286,14 +311,15 @@ model Booking {
   createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  listing      Listing        @relation(fields: [listingId], references: [id])
-  user         User           @relation("BookingUser", fields: [userId], references: [id])
-  provider     User           @relation("BookingProvider", fields: [providerId], references: [id])
+  listing      Listing          @relation(fields: [listingId], references: [id])
+  user         User             @relation("BookingUser", fields: [userId], references: [id])
+  provider     User             @relation("BookingProvider", fields: [providerId], references: [id])
   events       BookingEvent[]
   payment      Payment?
   emails       EmailOutbox[]
   actionTokens ActionToken[]
   review       Review?
+  reports      ProviderReport[]
 
   @@index([listingId, startAt])
   @@index([userId])
@@ -417,6 +443,29 @@ model Review {
 
   @@index([listingId])
   @@map("reviews")
+}
+
+/// A driver's report about a provider (no KYC, no money movement): reviewed by a developer in /dev/reports.
+model ProviderReport {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  bookingId     String       @map("booking_id") @db.Uuid
+  reporterId    String       @map("reporter_id") @db.Uuid
+  providerId    String       @map("provider_id") @db.Uuid
+  reason        ReportReason
+  details       String
+  status        ReportStatus @default(OPEN)
+  developerNote String?      @map("developer_note")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+
+  booking  Booking @relation(fields: [bookingId], references: [id])
+  reporter User    @relation("ReportReporter", fields: [reporterId], references: [id])
+  provider User    @relation("ReportProvider", fields: [providerId], references: [id])
+
+  @@unique([bookingId, reporterId])
+  @@index([providerId, status])
+  @@index([status, createdAt])
+  @@map("provider_reports")
 }
 
 model AppState {

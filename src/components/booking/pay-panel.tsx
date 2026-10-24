@@ -11,9 +11,16 @@ import { formatINRShort } from "@/lib/money";
 import { upiPayLink } from "@/lib/upi";
 import type { BookingViewDto } from "@/server/bookings/service";
 
-type Props = { booking: BookingViewDto; onChange: (b: BookingViewDto) => void; onExpire: () => void };
+type Props = {
+  booking: BookingViewDto;
+  onChange: (b: BookingViewDto) => void;
+  onExpire: () => void;
+  /** Cancels this unpaid booking and opens the report sheet with PAYEE_NAME_MISMATCH. */
+  onPayeeMismatch: () => void;
+  busy: boolean;
+};
 
-export function PayPanel({ booking, onChange, onExpire }: Props) {
+export function PayPanel({ booking, onChange, onExpire, onPayeeMismatch, busy }: Props) {
   const link = upiPayLink({ vpa: booking.payeeVpa, name: booking.payeeName, amountPaise: booking.amountPaise, reference: booking.reference });
   const [qr, setQr] = useState<string | null>(null);
 
@@ -80,10 +87,20 @@ export function PayPanel({ booking, onChange, onExpire }: Props) {
 
       <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-warning" strokeWidth={1.75} />
-        <p>
-          <span className="font-medium">Before you pay, check the name.</span> Your UPI app should show <span className="font-semibold">{booking.payeeName}</span>{" "}
-          for {booking.payeeVpa}. If it shows a different name, don&apos;t pay. Cancel this booking instead.
-        </p>
+        <div>
+          <p>
+            <span className="font-medium">Before you pay, check the name.</span> Your UPI app should show{" "}
+            <span className="font-semibold">{booking.payeeName}</span> for {booking.payeeVpa}. If it shows a different name, don&apos;t pay.
+          </p>
+          <button
+            type="button"
+            onClick={onPayeeMismatch}
+            disabled={busy}
+            className="mt-1 inline-flex min-h-11 items-center font-medium underline underline-offset-4 disabled:opacity-60"
+          >
+            {busy ? "Cancelling…" : "Name doesn't match? Don't pay — report it"}
+          </button>
+        </div>
       </div>
 
       <div className="border-t pt-5">
