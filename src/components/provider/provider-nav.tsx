@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/provider", label: "Dashboard", exact: true },
   { href: "/provider/bookings", label: "Bookings", exact: false },
   { href: "/provider/listings", label: "Listings", exact: false },
+  { href: "/provider/auto-verify", label: "Auto-verify", exact: false },
   { href: "/provider/profile", label: "Profile", exact: false },
 ];
 

@@ -6,7 +6,7 @@
 > `ARCHITECTURE.md` decides WHAT to build. This file decides HOW, IN WHAT ORDER, and HOW MUCH TO TEST.
 
 **Project:** Jeev, an EV charging / parking-spot sharing website (college mini project, small demo, not a hackathon).
-**Status:** Phases 0–5 coded; test #1 passes (8/8). Migration + seed + live checks need DATABASE_URL in .env. Next: Phase 6.
+**Status:** Phases 0–7 coded; test #1 (8/8) and test #2 (7/7) pass. Migration + seed + live checks need DATABASE_URL in .env. Next: Phase 8.
 **Budget:** ₹0. Every tool is free with no credit card. **Never add a paid service.**
 
 ---

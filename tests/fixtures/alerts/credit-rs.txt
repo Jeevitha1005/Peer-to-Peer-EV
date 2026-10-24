@@ -1,0 +1,7 @@
+Dear Customer,
+
+Rs.180.00 has been credited to your account **4321 by VPA driver@okicici (RAVI KUMAR) on 24-10-26.
+Your UPI transaction reference number is 400000000001.
+
+Thank you for banking with us.
+(Sample alert for tests: made-up numbers.)

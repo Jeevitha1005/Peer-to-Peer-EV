@@ -1,6 +1,7 @@
 import "server-only";
 import type { User } from "@/generated/prisma/client";
 import { sha256 } from "@/server/auth/crypto";
+import { matchPendingPayment } from "@/server/bank-alerts/matcher";
 import { getBookingForViewer, type BookingViewDto } from "@/server/bookings/service";
 import { transition } from "@/server/bookings/state-machine";
 import { db } from "@/server/db";
@@ -51,6 +52,13 @@ export async function submitUtr(user: User, bookingId: string, raw: string): Pro
     throw err;
   }
   log.info("payment.utr_submitted", { bookingId, paymentId });
+
+  // The bank's credit email may have arrived before the UTR did.
+  try {
+    await matchPendingPayment(paymentId);
+  } catch (err) {
+    log.warn("payment.match_failed", { paymentId, error: err instanceof Error ? err.message : String(err) });
+  }
   return { booking: await view(user, bookingId), paymentId };
 }
 

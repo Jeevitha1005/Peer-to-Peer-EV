@@ -1,0 +1,11 @@
+---------- Forwarded message ---------
+From: Bank InstaAlerts <alerts@examplebank.bank.in>
+Date: Sat, 24 Oct 2026 at 10:42
+Subject: You have done a UPI txn. Check details!
+To: <provider@example.com>
+
+
+Dear Customer,
+
+Rs.180.00 has been credited to your account **4321 by VPA driver@okicici on 24-10-26.
+Your UPI transaction reference number is 400000000005.

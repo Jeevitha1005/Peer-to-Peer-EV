@@ -1,10 +1,12 @@
 import "dotenv/config";
 import type { EmailTemplate, Prisma } from "@/generated/prisma/client";
 import { setAppState, getPublicBaseUrl } from "@/server/app-state";
+import { pollInbox } from "@/server/bank-alerts/imap";
 import { transition, type TransitionInput } from "@/server/bookings/state-machine";
 import { db } from "@/server/db";
 import { AppError } from "@/server/errors";
 import { sendMail } from "@/server/email/mailer";
+import { env } from "@/server/env";
 import { renderEmail } from "@/server/email/templates";
 import { log } from "@/server/log";
 
@@ -132,7 +134,10 @@ every("heartbeat", 10_000, heartbeat);
 every("expire_payments", 60_000, expirePayments);
 every("expire_verifications", 60_000, expireVerifications);
 every("complete", 5 * 60_000, completeBookings);
-log.info("worker.started", { loops: "outbox,heartbeat,expire_payments,expire_verifications,complete" });
+if (env.BANK_ALERT_AUTOVERIFY) every("imap", env.IMAP_POLL_SECONDS * 1000, async () => void (await pollInbox()));
+log.info("worker.started", {
+  loops: `outbox,heartbeat,expire_payments,expire_verifications,complete${env.BANK_ALERT_AUTOVERIFY ? ",imap" : ""}`,
+});
 
 async function shutdown() {
   timers.forEach(clearInterval);
