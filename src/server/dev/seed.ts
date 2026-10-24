@@ -1,8 +1,10 @@
 // Demo data (PLAYBOOK Phase 2, updated in Phase 12): used by `pnpm db:seed` and the developer console's "Seed demo data".
 // Idempotent: upserts users by email and listings by (provider, title). No "server-only": tsx runs it.
+import { createClient } from "@supabase/supabase-js";
 import { ConnectorType, Role } from "@/generated/prisma/client";
 import { approxCoord } from "@/lib/geo";
 import { db } from "@/server/db";
+import { PLACEHOLDER_COLORS, placeholderPng } from "@/server/dev/placeholder-image";
 import { env } from "@/server/env";
 
 type SeedListing = {
@@ -111,6 +113,22 @@ const LISTINGS: SeedListing[] = [
 
 const KM_PER_DEG_LAT = 111.32;
 
+/** Search only shows complete listings (address + a building and a charger photo), so demo listings get labelled placeholders. */
+async function ensurePlaceholderPhotos(listingId: string, title: string) {
+  const have = new Set((await db.listingPhoto.findMany({ where: { listingId }, select: { kind: true } })).map((p) => p.kind));
+  const storage = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).storage.from(env.SUPABASE_PHOTO_BUCKET);
+  for (const [i, kind] of (["BUILDING", "CHARGER"] as const).entries()) {
+    if (have.has(kind)) continue;
+    const { top, bottom } = PLACEHOLDER_COLORS[kind];
+    const path = `${listingId}/demo-${kind.toLowerCase()}.png`;
+    const { error } = await storage.upload(path, placeholderPng(1280, 960, top, bottom), { contentType: "image/png", upsert: true });
+    if (error) throw new Error(error.message);
+    await db.listingPhoto.create({
+      data: { listingId, storagePath: path, kind, sortOrder: i, altText: `${title}: demo placeholder (${kind === "BUILDING" ? "building" : "charging station"})` },
+    });
+  }
+}
+
 export type SeedResult = { developerId: string; userId: string | null; providerId: string; listings: number; warnings: string[] };
 
 async function upsertUser(email: string, role: Role, data: { fullName: string; city?: string; upiVpa?: string; upiPayeeName?: string }) {
@@ -178,8 +196,12 @@ export async function seedDemoData(): Promise<SeedResult> {
       isActive: true,
     };
     const existing = await db.listing.findFirst({ where: { providerId: provider.id, title: l.title }, select: { id: true } });
-    if (existing) await db.listing.update({ where: { id: existing.id }, data });
-    else await db.listing.create({ data });
+    const saved = existing ? await db.listing.update({ where: { id: existing.id }, data }) : await db.listing.create({ data });
+    try {
+      await ensurePlaceholderPhotos(saved.id, l.title);
+    } catch (err) {
+      warnings.push(`Couldn't add demo photos to "${l.title}" (${err instanceof Error ? err.message : String(err)}); it stays hidden from search until it has photos.`);
+    }
   }
   // The old "Corner Bakery 15A Socket" demo listing became a scooter point; hide the stale copy if it exists.
   await db.listing.updateMany({ where: { providerId: provider.id, title: "Corner Bakery 15A Socket" }, data: { isActive: false } });

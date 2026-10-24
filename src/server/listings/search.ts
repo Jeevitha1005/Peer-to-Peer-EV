@@ -1,5 +1,6 @@
 import "server-only";
 import { socketCount, type VehicleType } from "@/lib/constants";
+import { completenessOf, listingCompleteness } from "@/lib/listing-completeness";
 import { idSchema } from "@/lib/schemas";
 import { db } from "@/server/db";
 import { toPhotoDto, type PhotoDto } from "@/server/listings/service";
@@ -36,7 +37,15 @@ type NearbyRow = {
   rating_avg: number | null;
   rating_count: number;
   distance_m: number;
+  building_name: string;
+  address_line: string;
+  state: string;
+  pincode: string;
+  lat: number;
+  lng: number;
 };
+
+const SEARCH_LIMIT = 50;
 
 /**
  * ARCHITECTURE §5.3. Only approximate coordinates and a distance rounded to 0.5 km leave the server.
@@ -48,6 +57,7 @@ export async function searchNearby(q: { lat: number; lng: number; radiusKm: numb
     SELECT l.id, l.title, l.city, l.approx_lat, l.approx_lng, l.price_per_hour_paise,
            l.connector_types::text[] AS connector_types, l.power_watts, l.car_sockets, l.scooter_points,
            r.rating_avg, COALESCE(r.rating_count, 0)::int AS rating_count,
+           l.building_name, l.address_line, l.state, l.pincode, l.lat, l.lng,
            ST_Distance(l.location, ST_MakePoint(${q.lng}::float8, ${q.lat}::float8)::geography) AS distance_m
     FROM listings l
     LEFT JOIN (SELECT listing_id, AVG(rating)::float8 AS rating_avg, COUNT(*) AS rating_count FROM reviews GROUP BY listing_id) r
@@ -57,16 +67,35 @@ export async function searchNearby(q: { lat: number; lng: number; radiusKm: numb
       AND (CASE WHEN ${q.vehicle}::text = 'CAR' THEN l.car_sockets ELSE l.scooter_points END) > 0
       AND (${connector}::text IS NULL OR ${connector}::text = ANY(l.connector_types::text[]))
     ORDER BY distance_m
-    LIMIT 50`;
+    LIMIT ${SEARCH_LIMIT * 2}`;
 
   const photos = rows.length
     ? await db.listingPhoto.findMany({ where: { listingId: { in: rows.map((r) => r.id) } }, orderBy: [{ kind: "desc" }, { sortOrder: "asc" }] })
     : [];
   // Prefer a charging-station photo as the cover ("CHARGER" sorts after "BUILDING", hence desc).
   const cover = new Map<string, string>();
-  for (const p of photos) if (!cover.has(p.listingId)) cover.set(p.listingId, photoUrl(p.storagePath));
+  const kinds = new Map<string, string[]>();
+  for (const p of photos) {
+    if (!cover.has(p.listingId)) cover.set(p.listingId, photoUrl(p.storagePath));
+    kinds.set(p.listingId, [...(kinds.get(p.listingId) ?? []), p.kind]);
+  }
 
-  return rows.map((r) => ({
+  // Incomplete listings stay in the DB untouched but are never offered to drivers.
+  const complete = rows.filter(
+    (r) =>
+      listingCompleteness({
+        buildingName: r.building_name,
+        addressLine: r.address_line,
+        city: r.city,
+        state: r.state,
+        pincode: r.pincode,
+        lat: r.lat,
+        lng: r.lng,
+        photoKinds: kinds.get(r.id) ?? [],
+      }).complete,
+  );
+
+  return complete.slice(0, SEARCH_LIMIT).map((r) => ({
     id: r.id,
     title: r.title,
     city: r.city,
@@ -85,17 +114,36 @@ export async function searchNearby(q: { lat: number; lng: number; radiusKm: numb
 
 export type CityDto = { city: string; listings: number; lat: number; lng: number };
 
-/** Cities that have live chargers for this vehicle type, with a centre point to search around. */
+const completenessSelect = {
+  buildingName: true,
+  addressLine: true,
+  city: true,
+  state: true,
+  pincode: true,
+  lat: true,
+  lng: true,
+} as const;
+
+/** Cities that have live, complete chargers for this vehicle type, with a centre point to search around. */
 export async function listCities(vehicle: VehicleType): Promise<CityDto[]> {
-  const rows = await db.$queryRaw<{ city: string; listings: number; lat: number; lng: number }[]>`
-    SELECT MIN(l.city) AS city, COUNT(*)::int AS listings, AVG(l.approx_lat)::float8 AS lat, AVG(l.approx_lng)::float8 AS lng
-    FROM listings l
-    WHERE l.is_active = TRUE
-      AND (CASE WHEN ${vehicle}::text = 'CAR' THEN l.car_sockets ELSE l.scooter_points END) > 0
-    GROUP BY lower(trim(l.city))
-    ORDER BY COUNT(*) DESC, MIN(l.city)
-    LIMIT 30`;
-  return rows;
+  const rows = await db.listing.findMany({
+    where: { isActive: true, ...(vehicle === "CAR" ? { carSockets: { gt: 0 } } : { scooterPoints: { gt: 0 } }) },
+    select: { ...completenessSelect, approxLat: true, approxLng: true, photos: { select: { kind: true } } },
+  });
+  const byCity = new Map<string, { city: string; lat: number[]; lng: number[] }>();
+  for (const l of rows) {
+    if (!completenessOf(l).complete) continue;
+    const key = l.city.trim().toLowerCase();
+    const entry = byCity.get(key) ?? { city: l.city.trim(), lat: [], lng: [] };
+    entry.lat.push(l.approxLat);
+    entry.lng.push(l.approxLng);
+    byCity.set(key, entry);
+  }
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  return [...byCity.values()]
+    .map((c) => ({ city: c.city, listings: c.lat.length, lat: avg(c.lat), lng: avg(c.lng) }))
+    .sort((a, b) => b.listings - a.listings || a.city.localeCompare(b.city))
+    .slice(0, 30);
 }
 
 export type RecentListingDto = { id: string; title: string; city: string; pricePerHourPaise: number; powerWatts: number; photoUrl: string | null };
@@ -105,17 +153,17 @@ export async function listRecentListings(limit = 10): Promise<RecentListingDto[]
   const rows = await db.listing.findMany({
     where: { isActive: true },
     orderBy: { createdAt: "desc" },
-    take: limit,
+    take: limit * 3,
     select: {
+      ...completenessSelect,
       id: true,
       title: true,
-      city: true,
       pricePerHourPaise: true,
       powerWatts: true,
-      photos: { orderBy: [{ kind: "desc" }, { sortOrder: "asc" }], take: 1 },
+      photos: { orderBy: [{ kind: "desc" }, { sortOrder: "asc" }] },
     },
   });
-  return rows.map((l) => ({
+  return rows.filter((l) => completenessOf(l).complete).slice(0, limit).map((l) => ({
     id: l.id,
     title: l.title,
     city: l.city,
@@ -145,6 +193,8 @@ export type PublicListingDto = {
   openDays: number[];
   /** Whether the provider gave a full street address (shown only after CONFIRMED). */
   hasFullAddress: boolean;
+  /** False for listings missing the address or photos: shown, but not bookable. */
+  bookable: boolean;
   photos: PhotoDto[];
 };
 
@@ -175,6 +225,7 @@ export async function getPublicListing(id: string): Promise<PublicListingDto | n
     closeMinute: l.closeMinute,
     openDays: l.openDays,
     hasFullAddress: Boolean(l.buildingName && l.addressLine && l.state),
+    bookable: completenessOf(l).complete,
     photos: l.photos.map(toPhotoDto),
   };
 }

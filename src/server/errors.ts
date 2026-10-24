@@ -17,6 +17,13 @@ export const ERROR_STATUS = {
   INVALID_TRANSITION: 409,
   TOKEN_INVALID: 400,
   DEV_TOOLS_DISABLED: 403,
+  LISTING_VALIDATION: 400,
+  LISTING_INCOMPLETE: 409,
+  LISTING_DB_TIMEOUT: 503,
+  PHOTO_TOO_SMALL: 400,
+  PHOTO_TOO_LARGE: 413,
+  PHOTO_UPLOAD_FAILED: 502,
+  STORAGE_UNAVAILABLE: 503,
   INTERNAL: 500,
 } as const;
 
@@ -28,6 +35,8 @@ export class AppError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    /** The form field at fault, so the client can show the message next to it (e.g. "pincode"). */
+    readonly field?: string,
   ) {
     super(message);
     this.name = "AppError";

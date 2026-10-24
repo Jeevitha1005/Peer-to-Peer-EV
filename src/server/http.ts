@@ -7,8 +7,8 @@ export function json<T>(data: T, init?: ResponseInit) {
   return Response.json(data, init);
 }
 
-function errorJson(code: ErrorCode, message: string, status: number) {
-  return Response.json({ error: { code, message } }, { status });
+function errorJson(code: ErrorCode, message: string, status: number, field?: string) {
+  return Response.json({ error: { code, message, ...(field ? { field } : {}) } }, { status });
 }
 
 export function clientIp(headers: Headers): string | null {
@@ -36,7 +36,7 @@ export function handle<Ctx = unknown>(fn: (req: NextRequest, ctx: Ctx) => Promis
       checkOrigin(req);
       return await fn(req, ctx);
     } catch (err) {
-      if (err instanceof AppError) return errorJson(err.code, err.message, err.status);
+      if (err instanceof AppError) return errorJson(err.code, err.message, err.status, err.field);
       if (err instanceof ZodError) {
         return errorJson("VALIDATION_ERROR", err.issues[0]?.message ?? "Please check the form and try again.", 400);
       }

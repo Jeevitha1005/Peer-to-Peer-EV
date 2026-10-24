@@ -9,20 +9,31 @@ import { getOwnedListing } from "@/server/listings/service";
 
 export const metadata: Metadata = { title: "Edit listing · Plugo" };
 
-async function EditListing({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> };
+
+async function EditListing({ params, searchParams }: Props) {
   const user = await requirePageRole("PROVIDER");
-  const { id } = await params;
+  const [{ id }, { step }] = await Promise.all([params, searchParams]);
   const listing = await getOwnedListing(user.id, id);
   if (!listing) notFound();
-  return <ListingWizard listing={listing} defaultCenter={{ lat: env.SEED_CENTER_LAT, lng: env.SEED_CENTER_LNG }} defaultCity={user.city ?? ""} />;
+  // ?step= comes from the "Add address and photos" banner: open the first missing step.
+  const initialStep = Math.min(Math.max(Number(step) || 0, 0), 4);
+  return (
+    <ListingWizard
+      listing={listing}
+      initialStep={initialStep}
+      defaultCenter={{ lat: env.SEED_CENTER_LAT, lng: env.SEED_CENTER_LNG }}
+      defaultCity={user.city ?? ""}
+    />
+  );
 }
 
-export default function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
+export default function EditListingPage(props: Props) {
   return (
     <main className="w-full flex-1 px-4 py-10 sm:px-6">
       <h1 className="mx-auto mb-6 max-w-3xl text-3xl font-semibold">Edit listing</h1>
       <Suspense fallback={<PageSkeleton />}>
-        <EditListing params={params} />
+        <EditListing {...props} />
       </Suspense>
     </main>
   );

@@ -3,6 +3,7 @@
 import { Building2, ImagePlus, PlugZap, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, apiUpload } from "@/lib/api";
 import {
@@ -64,6 +65,9 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
   const [uploadKind, setUploadKind] = useState<PhotoKindName>("BUILDING");
   const [uploading, setUploading] = useState<PhotoKindName | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // Shown inline under the photo group it belongs to (PHOTO_TOO_SMALL, STORAGE_UNAVAILABLE, …).
+  const [errors, setErrors] = useState<Partial<Record<PhotoKindName, string>>>({});
+  const setKindError = (kind: PhotoKindName, message: string | undefined) => setErrors((e) => ({ ...e, [kind]: message }));
 
   function pick(kind: PhotoKindName) {
     setUploadKind(kind);
@@ -71,15 +75,16 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
   }
 
   async function upload(file: File, kind: PhotoKindName) {
+    setKindError(kind, undefined);
     if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) {
-      toast.error("Photos must be JPEG, PNG or WebP images.");
+      setKindError(kind, "Photos must be JPEG, PNG or WebP images.");
       return;
     }
     setUploading(kind);
     try {
       const prepared = await preparePhoto(file);
       if (!prepared.ok) {
-        toast.error(prepared.message);
+        setKindError(kind, prepared.message);
         return;
       }
       const form = new FormData();
@@ -88,7 +93,7 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
       const photo = await apiUpload<PhotoDto>(`/api/provider/listings/${listingId}/photos`, form);
       onChange([...photos, photo]);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Upload failed. Try again.");
+      setKindError(kind, err instanceof ApiError ? err.message : "Upload failed. Try again.");
     } finally {
       setUploading(null);
       if (input.current) input.current.value = "";
@@ -153,6 +158,9 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
                   {uploading === kind ? "Uploading…" : "Add photo"}
                 </button>
               )}
+            </div>
+            <div className="mt-2">
+              <FormError message={errors[kind] ?? null} />
             </div>
           </section>
         );

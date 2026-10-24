@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageOff, Pencil, Zap } from "lucide-react";
+import { ImageOff, Pencil, TriangleAlert, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -49,9 +49,21 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
             active ? "bg-primary text-primary-foreground" : "bg-card/90 text-muted-foreground backdrop-blur",
           )}
         >
-          {active ? "Live" : "Hidden"}
+          {active && listing.completeness.complete ? "Live" : active ? "Needs details" : "Hidden"}
         </span>
       </div>
+      {!listing.completeness.complete && (
+        <Link
+          href={`/provider/listings/${listing.id}/edit?step=${listing.completeness.firstMissingStep}`}
+          className="flex min-h-11 items-start gap-2 border-b border-warning/40 bg-warning/15 px-5 py-3 text-sm hover:bg-warning/25"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" strokeWidth={1.75} />
+          <span>
+            <span className="font-semibold">Add address and photos to go live again</span>
+            <span className="block text-xs text-muted-foreground">Missing: {listing.completeness.missing.join(", ")}. Hidden from search until then.</span>
+          </span>
+        </Link>
+      )}
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

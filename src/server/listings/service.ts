@@ -2,11 +2,13 @@ import "server-only";
 import type { Listing, ListingPhoto, User } from "@/generated/prisma/client";
 import { MAX_PHOTOS_PER_KIND, PHOTO_KIND_LABEL, type PhotoKindName } from "@/lib/constants";
 import { approxCoord } from "@/lib/geo";
+import { completenessOf, type Completeness } from "@/lib/listing-completeness";
 import { idSchema, listingRuleIssue, type ListingCreateInput, type ListingUpdateInput } from "@/lib/schemas";
 import { db } from "@/server/db";
 import { AppError } from "@/server/errors";
 import { log } from "@/server/log";
-import { photoUrl, removeListingPhoto, uploadListingPhoto } from "@/server/storage/photos";
+import { listingStep } from "@/server/listings/steps";
+import { checkListingPhoto, photoUrl, removeListingPhoto, uploadListingPhoto } from "@/server/storage/photos";
 
 export type PhotoDto = { id: string; url: string; altText: string; kind: PhotoKindName };
 
@@ -33,6 +35,8 @@ export type ProviderListingDto = {
   pricePerHourPaise: number;
   isActive: boolean;
   photos: PhotoDto[];
+  /** Incomplete listings are kept as-is but hidden from search and booking until fixed. */
+  completeness: Completeness;
 };
 
 export function toPhotoDto(p: ListingPhoto): PhotoDto {
@@ -63,6 +67,7 @@ function toProviderDto(l: Listing & { photos: ListingPhoto[] }): ProviderListing
     pricePerHourPaise: l.pricePerHourPaise,
     isActive: l.isActive,
     photos: [...l.photos].sort((a, b) => a.sortOrder - b.sortOrder).map(toPhotoDto),
+    completeness: completenessOf(l),
   };
 }
 
@@ -72,15 +77,11 @@ function assertProfileReady(user: User) {
   }
 }
 
-/** Drivers travelling from elsewhere need the full address and photos of both the building and the charger. */
-function assertListingReady(l: Pick<Listing, "buildingName" | "addressLine" | "state"> & { photos: Pick<ListingPhoto, "kind">[] }) {
-  if (!l.buildingName || !l.addressLine || !l.state) {
-    throw new AppError("VALIDATION_ERROR", "Add the full address (building, street, city, state and pincode) before publishing.");
-  }
-  const kinds = new Set(l.photos.map((p) => p.kind));
-  if (!kinds.has("BUILDING") || !kinds.has("CHARGER")) {
-    throw new AppError("VALIDATION_ERROR", "Add at least one photo of the building and one of the charging station before publishing.");
-  }
+/** Drivers travelling from elsewhere need the full address, exact location and photos of both the building and the charger. */
+function assertListingReady(l: Parameters<typeof completenessOf>[0]) {
+  const c = completenessOf(l);
+  if (c.complete) return;
+  throw new AppError("LISTING_INCOMPLETE", `Add the ${c.missing.join(", ")} before publishing.`, c.firstMissingStep === 1 ? "location" : "photos");
 }
 
 /** Throws NOT_FOUND for bad ids and for listings owned by someone else. */
@@ -92,11 +93,9 @@ async function findOwned(userId: string, id: string) {
 }
 
 export async function listProviderListings(userId: string): Promise<ProviderListingDto[]> {
-  const rows = await db.listing.findMany({
-    where: { providerId: userId },
-    include: { photos: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const rows = await listingStep("list", null, () =>
+    db.listing.findMany({ where: { providerId: userId }, include: { photos: true }, orderBy: { createdAt: "desc" } }),
+  );
   return rows.map(toProviderDto);
 }
 
@@ -112,23 +111,26 @@ export async function getOwnedListing(userId: string, id: string): Promise<Provi
 /** Always created hidden: it goes live from the wizard's last step, once the photos are in. */
 export async function createListing(user: User, input: ListingCreateInput): Promise<ProviderListingDto> {
   assertProfileReady(user);
-  const listing = await db.listing.create({
-    data: {
-      ...input,
-      isActive: false,
-      landmark: input.landmark || null,
-      approxLat: approxCoord(input.lat),
-      approxLng: approxCoord(input.lng),
-      providerId: user.id,
-    },
-    include: { photos: true },
-  });
+  const listing = await listingStep("db_insert", null, () =>
+    db.listing.create({
+      data: {
+        ...input,
+        isActive: false,
+        landmark: input.landmark || null,
+        approxLat: approxCoord(input.lat),
+        approxLng: approxCoord(input.lng),
+        providerId: user.id,
+      },
+      include: { photos: true },
+    }),
+  );
   log.info("listing.created", { listingId: listing.id, providerId: user.id });
   return toProviderDto(listing);
 }
 
 export async function updateListing(user: User, id: string, input: ListingUpdateInput): Promise<ProviderListingDto> {
-  const existing = await findOwned(user.id, id);
+  const step = input.isActive ? "publish" : "db_update";
+  const existing = await listingStep(step, id, () => findOwned(user.id, id));
 
   // Re-check the cross-field rules against the saved values for anything this PATCH leaves out.
   const issue = listingRuleIssue({
@@ -138,45 +140,52 @@ export async function updateListing(user: User, id: string, input: ListingUpdate
     scooterPoints: input.scooterPoints ?? existing.scooterPoints,
     connectorTypes: input.connectorTypes ?? existing.connectorTypes,
   });
-  if (issue) throw new AppError("VALIDATION_ERROR", issue.message);
+  if (issue) throw new AppError("LISTING_VALIDATION", issue.message, issue.path[0]);
 
   const { landmark, lat, lng, ...rest } = input;
   if (input.isActive) {
     assertProfileReady(user);
-    assertListingReady({ ...existing, ...rest });
+    await listingStep("publish", id, async () => assertListingReady({ ...existing, ...rest, lat: lat ?? existing.lat, lng: lng ?? existing.lng }));
   }
 
-  const listing = await db.listing.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(landmark !== undefined ? { landmark: landmark || null } : {}),
-      ...(lat !== undefined ? { lat, approxLat: approxCoord(lat) } : {}),
-      ...(lng !== undefined ? { lng, approxLng: approxCoord(lng) } : {}),
-    },
-    include: { photos: true },
-  });
+  const listing = await listingStep(step, id, () =>
+    db.listing.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(landmark !== undefined ? { landmark: landmark || null } : {}),
+        ...(lat !== undefined ? { lat, approxLat: approxCoord(lat) } : {}),
+        ...(lng !== undefined ? { lng, approxLng: approxCoord(lng) } : {}),
+      },
+      include: { photos: true },
+    }),
+  );
   log.info("listing.updated", { listingId: id });
   return toProviderDto(listing);
 }
 
 export async function addListingPhoto(user: User, listingId: string, file: File, kind: PhotoKindName): Promise<PhotoDto> {
-  const listing = await findOwned(user.id, listingId);
-  const sameKind = listing.photos.filter((p) => p.kind === kind);
-  if (sameKind.length >= MAX_PHOTOS_PER_KIND) {
-    throw new AppError("VALIDATION_ERROR", `You can add up to ${MAX_PHOTOS_PER_KIND} ${PHOTO_KIND_LABEL[kind].toLowerCase()} photos. Delete one first.`);
-  }
-  const storagePath = await uploadListingPhoto(listingId, file);
-  const sortOrder = Math.max(-1, ...listing.photos.map((p) => p.sortOrder)) + 1;
-  const photo = await db.listingPhoto.create({
-    data: {
-      listingId,
-      storagePath,
-      kind,
-      sortOrder,
-      altText: `${listing.title}: ${PHOTO_KIND_LABEL[kind].toLowerCase()}, photo ${sameKind.length + 1}`,
-    },
+  const { listing, checked } = await listingStep("photo_check", listingId, async () => {
+    const owned = await findOwned(user.id, listingId);
+    if (owned.photos.filter((p) => p.kind === kind).length >= MAX_PHOTOS_PER_KIND) {
+      throw new AppError("VALIDATION_ERROR", `You can add up to ${MAX_PHOTOS_PER_KIND} ${PHOTO_KIND_LABEL[kind].toLowerCase()} photos. Delete one first.`);
+    }
+    return { listing: owned, checked: await checkListingPhoto(file) };
   });
+  const sameKind = listing.photos.filter((p) => p.kind === kind);
+  const storagePath = await listingStep("photo_upload", listingId, () => uploadListingPhoto(listingId, checked));
+  const sortOrder = Math.max(-1, ...listing.photos.map((p) => p.sortOrder)) + 1;
+  const photo = await listingStep("photo_row", listingId, () =>
+    db.listingPhoto.create({
+      data: {
+        listingId,
+        storagePath,
+        kind,
+        sortOrder,
+        altText: `${listing.title}: ${PHOTO_KIND_LABEL[kind].toLowerCase()}, photo ${sameKind.length + 1}`,
+      },
+    }),
+  );
   log.info("listing.photo_added", { listingId, photoId: photo.id, kind });
   return toPhotoDto(photo);
 }

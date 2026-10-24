@@ -63,7 +63,7 @@ async function Status() {
         <Card title="Public URL (used in email links)">
           <p className="font-mono text-sm break-all">{s.publicBaseUrl}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {s.counts.users} users · {s.counts.listings} listings · {s.counts.bookings} bookings · {s.counts.alerts} bank alerts
+            {s.counts.users} users · {s.counts.listings} listings (<span className={s.counts.incompleteListings ? "text-warning" : ""}>{s.counts.incompleteListings} incomplete</span>) · {s.counts.bookings} bookings · {s.counts.alerts} bank alerts
           </p>
         </Card>
         <Card title="Flags">

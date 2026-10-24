@@ -105,12 +105,22 @@ async function ListingDetail({ params }: Params) {
           <p className="mt-2 text-xs text-muted-foreground">The charger is somewhere inside the circle.</p>
         </div>
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <BookingPanel
-            listingId={listing.id}
-            pricePerHourPaise={listing.pricePerHourPaise}
-            carSockets={listing.carSockets}
-            scooterPoints={listing.scooterPoints}
-          />
+          {listing.bookable ? (
+            <BookingPanel
+              listingId={listing.id}
+              pricePerHourPaise={listing.pricePerHourPaise}
+              carSockets={listing.carSockets}
+              scooterPoints={listing.scooterPoints}
+            />
+          ) : (
+            <div className="rounded-xl border border-warning/40 bg-warning/10 p-5 text-sm">
+              <p className="font-semibold">Not taking bookings right now</p>
+              <p className="mt-1 text-muted-foreground">The provider is updating this charger&apos;s address and photos. Find another charger nearby.</p>
+              <Link href="/search" className="mt-3 inline-flex h-11 items-center font-medium text-primary">
+                Back to search
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </>

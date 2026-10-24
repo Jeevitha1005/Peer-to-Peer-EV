@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { getAppState, getPublicBaseUrl, setAppState } from "@/server/app-state";
+import { completenessOf } from "@/lib/listing-completeness";
 import { db } from "@/server/db";
 import { enqueueEmail } from "@/server/email/outbox";
 import { env } from "@/server/env";
@@ -22,7 +23,7 @@ export type DevStatus = {
   imap: { lastPollAt: string | null; lastError: string | null; pollRequested: boolean };
   publicBaseUrl: string;
   outbox: { PENDING: number; SENT: number; FAILED: number };
-  counts: { users: number; listings: number; bookings: number; alerts: number };
+  counts: { users: number; listings: number; incompleteListings: number; bookings: number; alerts: number };
   flags: Record<string, string | number | boolean>;
 };
 
@@ -47,12 +48,12 @@ export async function getDevStatus(): Promise<DevStatus> {
       imap: { lastPollAt: null, lastError: null, pollRequested: false },
       publicBaseUrl: env.APP_BASE_URL,
       outbox: { PENDING: 0, SENT: 0, FAILED: 0 },
-      counts: { users: 0, listings: 0, bookings: 0, alerts: 0 },
+      counts: { users: 0, listings: 0, incompleteListings: 0, bookings: 0, alerts: 0 },
       flags,
     };
   }
   const ms = Date.now() - started;
-  const [heartbeat, lastPoll, lastError, pollNow, publicBaseUrl, outboxRows, users, listings, bookings, alerts] = await Promise.all([
+  const [heartbeat, lastPoll, lastError, pollNow, publicBaseUrl, outboxRows, users, listingRows, bookings, alerts] = await Promise.all([
     getAppState("worker_heartbeat_at"),
     getAppState("imap_last_poll_at"),
     getAppState("imap_last_error"),
@@ -60,7 +61,7 @@ export async function getDevStatus(): Promise<DevStatus> {
     getPublicBaseUrl(),
     db.emailOutbox.groupBy({ by: ["status"], _count: { _all: true } }),
     db.user.count(),
-    db.listing.count(),
+    db.listing.findMany({ select: { buildingName: true, addressLine: true, city: true, state: true, pincode: true, lat: true, lng: true, photos: { select: { kind: true } } } }),
     db.booking.count(),
     db.bankAlert.count(),
   ]);
@@ -73,7 +74,7 @@ export async function getDevStatus(): Promise<DevStatus> {
     imap: { lastPollAt: asDate(lastPoll), lastError: asDate(lastError), pollRequested: pollNow === true },
     publicBaseUrl,
     outbox,
-    counts: { users, listings, bookings, alerts },
+    counts: { users, listings: listingRows.length, incompleteListings: listingRows.filter((l) => !completenessOf(l).complete).length, bookings, alerts },
     flags,
   };
 }

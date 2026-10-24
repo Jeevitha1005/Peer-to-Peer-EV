@@ -5,6 +5,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
+    /** The form field the server rejected, when it says (e.g. "pincode"). */
+    readonly field?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -33,8 +35,8 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const error = (data as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(error?.code ?? "INTERNAL", error?.message ?? "Something went wrong. Please try again.", res.status);
+    const error = (data as { error?: { code?: string; message?: string; field?: string } } | null)?.error;
+    throw new ApiError(error?.code ?? "INTERNAL", error?.message ?? "Something went wrong. Please try again.", res.status, error?.field);
   }
   return data as T;
 }

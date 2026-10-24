@@ -6,6 +6,7 @@ import { ListingCard } from "@/components/provider/listing-card";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
+import { AppError } from "@/server/errors";
 import { listProviderListings } from "@/server/listings/service";
 
 export const metadata: Metadata = { title: "Your listings · Plugo" };
@@ -14,7 +15,21 @@ const addClass = cn(buttonVariants(), "bg-brand-gradient h-11 px-5 transition-tr
 
 async function Listings() {
   const user = await requirePageRole("PROVIDER");
-  const listings = await listProviderListings(user.id);
+  let listings;
+  try {
+    listings = await listProviderListings(user.id);
+  } catch (err) {
+    // A slow/unreachable DB right after publishing shouldn't throw the provider onto the generic error page.
+    if (!(err instanceof AppError)) throw err;
+    return (
+      <div className="mt-10 rounded-xl border border-dashed px-6 py-12 text-center">
+        <p className="font-medium">{err.message}</p>
+        <Link href="/provider/listings" className={cn(buttonVariants({ variant: "outline" }), "mt-4 h-11 px-4")}>
+          Try again
+        </Link>
+      </div>
+    );
+  }
   if (listings.length === 0) {
     return (
       <div className="mt-10 flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center">

@@ -1,10 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { MAX_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/constants";
+import { MAX_PHOTO_BYTES, MIN_PHOTO_SHORT_EDGE_PX, PHOTO_TYPES } from "@/lib/constants";
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { log } from "@/server/log";
+import { imageSize, sniffImageType, type ImageType } from "@/server/storage/image-size";
 
 let client: SupabaseClient | null = null;
 
@@ -16,27 +17,43 @@ function storage() {
 
 const EXT: Record<(typeof PHOTO_TYPES)[number], string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-/** Check the real file signature, not just the browser-supplied type. */
-function sniff(bytes: Buffer): (typeof PHOTO_TYPES)[number] | null {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes.subarray(0, 4).toString("hex") === "89504e47") return "image/png";
-  if (bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
-  return null;
+export type CheckedPhoto = { bytes: Buffer; type: ImageType };
+
+/** Size, real file type and resolution. Throws PHOTO_TOO_LARGE / PHOTO_TOO_SMALL / VALIDATION_ERROR. */
+export async function checkListingPhoto(file: File): Promise<CheckedPhoto> {
+  if (file.size > MAX_PHOTO_BYTES) throw new AppError("PHOTO_TOO_LARGE", "That photo is over 5 MB. Pick a smaller one.");
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const type = sniffImageType(bytes);
+  if (!type) throw new AppError("VALIDATION_ERROR", "Photos must be JPEG, PNG or WebP images.");
+  const size = imageSize(bytes);
+  if (!size || Math.min(size.width, size.height) < MIN_PHOTO_SHORT_EDGE_PX) {
+    throw new AppError(
+      "PHOTO_TOO_SMALL",
+      `That photo is too small${size ? ` (${size.width}×${size.height})` : ""}. Use a clear photo at least ${MIN_PHOTO_SHORT_EDGE_PX} px on its short side.`,
+    );
+  }
+  return { bytes, type };
 }
 
-export async function uploadListingPhoto(listingId: string, file: File): Promise<string> {
-  if (file.size > MAX_PHOTO_BYTES) throw new AppError("VALIDATION_ERROR", "That photo is over 5 MB. Pick a smaller one.");
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const type = sniff(bytes);
-  if (!type) throw new AppError("VALIDATION_ERROR", "Photos must be JPEG, PNG or WebP images.");
-
-  const path = `${listingId}/${randomUUID()}.${EXT[type]}`;
-  const { error } = await storage().upload(path, bytes, { contentType: type, upsert: false });
-  if (error) {
-    log.error("storage.upload_failed", { listingId, error: error.message });
-    throw new AppError("INTERNAL", "We couldn't save that photo just now. Please try again in a moment.");
+/**
+ * STORAGE_UNAVAILABLE = Supabase Storage couldn't be reached or returned 5xx (retry later);
+ * PHOTO_UPLOAD_FAILED = it answered but refused (e.g. missing bucket, bad key).
+ */
+export async function uploadListingPhoto(listingId: string, photo: CheckedPhoto): Promise<string> {
+  const path = `${listingId}/${randomUUID()}.${EXT[photo.type]}`;
+  let error: { message: string; name?: string; status?: number } | null;
+  try {
+    ({ error } = await storage().upload(path, photo.bytes, { contentType: photo.type, upsert: false }));
+  } catch (err) {
+    error = { message: err instanceof Error ? err.message : String(err), name: "NetworkError" };
   }
-  return path;
+  if (!error) return path;
+  const status = typeof error.status === "number" ? error.status : Number((error as { statusCode?: string }).statusCode) || undefined;
+  const unreachable = error.name === "StorageUnknownError" || error.name === "NetworkError" || (status !== undefined && status >= 500);
+  log.error("storage.upload_failed", { listingId, name: error.name, status, message: error.message.slice(0, 200) });
+  throw unreachable
+    ? new AppError("STORAGE_UNAVAILABLE", "Photo storage isn't reachable right now. Your listing is saved; try the photo again in a minute.")
+    : new AppError("PHOTO_UPLOAD_FAILED", "We couldn't save that photo. Try again, or try a different photo.");
 }
 
 export async function removeListingPhoto(path: string): Promise<void> {

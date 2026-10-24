@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { DateTime } from "luxon";
 import type { Booking, BookingStatus, Prisma, User } from "@/generated/prisma/client";
 import { isVehicleType, needsOnboarding, socketCount, socketLabel, type VehicleType } from "@/lib/constants";
+import { completenessOf } from "@/lib/listing-completeness";
 import { idSchema } from "@/lib/schemas";
 import { IST } from "@/lib/time";
 import { computeAmountPaise } from "@/server/bookings/pricing";
@@ -37,6 +38,22 @@ export function slotConfig(): SlotConfig {
 
 const notFound = () => new AppError("NOT_FOUND", "We couldn't find that charger.");
 
+const completenessSelect = {
+  buildingName: true,
+  addressLine: true,
+  city: true,
+  state: true,
+  pincode: true,
+  lat: true,
+  lng: true,
+  photos: { select: { kind: true } },
+} as const;
+
+/** Old listings without the full address or photos stay saved but can't be booked (same rule as search). */
+function assertBookable(l: Parameters<typeof completenessOf>[0]) {
+  if (!completenessOf(l).complete) throw new AppError("LISTING_INCOMPLETE", "This charger isn't taking bookings right now.");
+}
+
 const noSockets = (vehicle: VehicleType) =>
   new AppError("VALIDATION_ERROR", vehicle === "CAR" ? "This charger has no car sockets." : "This charger has no scooter charging points.");
 
@@ -57,9 +74,10 @@ export async function getListingSlots(
   if (!idSchema.safeParse(listingId).success) throw notFound();
   const listing = await db.listing.findFirst({
     where: { id: listingId, isActive: true },
-    select: { openMinute: true, closeMinute: true, openDays: true, pricePerHourPaise: true, carSockets: true, scooterPoints: true },
+    select: { openMinute: true, closeMinute: true, openDays: true, pricePerHourPaise: true, carSockets: true, scooterPoints: true, ...completenessSelect },
   });
   if (!listing) throw notFound();
+  assertBookable(listing);
   const count = socketCount(listing, vehicle);
   if (count === 0) throw noSockets(vehicle);
 
@@ -94,9 +112,10 @@ export async function createBooking(
 
   const listing = await db.listing.findFirst({
     where: { id: input.listingId, isActive: true },
-    include: { provider: { select: { upiVpa: true, upiPayeeName: true, fullName: true } } },
+    include: { provider: { select: { upiVpa: true, upiPayeeName: true, fullName: true } }, photos: { select: { kind: true } } },
   });
   if (!listing) throw notFound();
+  assertBookable(listing);
   if (!listing.provider.upiVpa) throw new AppError("PROFILE_INCOMPLETE", "This charger can't take bookings right now.");
   const count = socketCount(listing, input.vehicleType);
   if (count === 0) throw noSockets(input.vehicleType);

@@ -60,8 +60,34 @@ export type ListingDraft = {
 
 type Props = {
   listing?: ProviderListingDto;
+  /** Open on this step (the dashboard's "Add address and photos" banner links to the first missing one). */
+  initialStep?: number;
   defaultCenter: { lat: number; lng: number };
   defaultCity: string;
+};
+
+const FIELD_STEP: Record<string, number> = {
+  title: 0,
+  description: 0,
+  carSockets: 0,
+  scooterPoints: 0,
+  connectorTypes: 0,
+  powerWatts: 0,
+  location: 1,
+  lat: 1,
+  lng: 1,
+  buildingName: 1,
+  addressLine: 1,
+  landmark: 1,
+  city: 1,
+  state: 1,
+  pincode: 1,
+  accessInstructions: 1,
+  openMinute: 2,
+  closeMinute: 2,
+  openDays: 2,
+  pricePerHourPaise: 2,
+  photos: 3,
 };
 
 function toDraft(l: ProviderListingDto | undefined, center: Props["defaultCenter"], city: string): ListingDraft {
@@ -200,12 +226,12 @@ function Counter({ id, label, hint, value, onChange }: { id: string; label: stri
   );
 }
 
-export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
+export function ListingWizard({ listing, initialStep = 0, defaultCenter, defaultCity }: Props) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const isEdit = Boolean(listing);
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(listing ? initialStep : 0);
   const [direction, setDirection] = useState(1);
   const [draft, setDraft] = useState<ListingDraft>(() => toDraft(listing, defaultCenter, defaultCity));
   const [listingId, setListingId] = useState<string | null>(listing?.id ?? null);
@@ -222,6 +248,13 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }
 
+  /** Show a server error inline on the step that owns the field. The draft stays as typed. */
+  function showError(err: unknown, fallback: string) {
+    const target = err instanceof ApiError && err.field ? FIELD_STEP[err.field] : undefined;
+    if (target !== undefined && target !== step) goTo(target);
+    setError(err instanceof ApiError ? err.message : fallback);
+  }
+
   /** Creates the listing (hidden) or saves edits, so photos have a listing id to attach to. */
   async function save(): Promise<boolean> {
     const payload = toPayload(draft);
@@ -233,7 +266,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
       setPhotos(saved.photos);
       return true;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't save. Please try again.");
+      showError(err, "Couldn't save. Please try again.");
       return false;
     }
   }
@@ -267,7 +300,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
       // The listings page is rendered per request, so a plain navigation already shows the new listing.
       router.push("/provider/listings");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't publish. Please try again.");
+      showError(err, "Couldn't publish. Please try again.");
       setBusy(false);
     }
   }

@@ -69,3 +69,11 @@ function load(): Env {
 }
 
 export const env = load();
+
+// Supabase's "Direct" host (db.<ref>.supabase.co) is IPv6-only: on IPv4-only Wi-Fi every DB call fails or times out,
+// which shows up as pages that won't load. PLAYBOOK §0/§10: use the Session pooler URI (…pooler.supabase.com:5432).
+if (/^db\.[a-z0-9]+\.supabase\.co$/i.test(new URL(env.DATABASE_URL).hostname)) {
+  console.warn(
+    "WARN env.database_url_direct: DATABASE_URL uses Supabase's IPv6-only Direct host. Copy the Session pooler URI from Supabase → Connect into .env.",
+  );
+}
