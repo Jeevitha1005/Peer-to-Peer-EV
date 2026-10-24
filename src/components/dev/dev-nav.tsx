@@ -7,10 +7,11 @@ import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/dev", label: "Status", exact: true },
-  { href: "/dev/alerts", label: "Bank alerts", exact: false },
-  { href: "/dev/simulate", label: "Simulate", exact: false },
-  { href: "/dev/parser", label: "Parser", exact: false },
+  { href: "/dev", label: "Status", match: ["/dev"], exact: true },
+  { href: "/dev/tables/users", label: "Tables", match: ["/dev/tables", "/dev/emails", "/dev/bookings"], exact: false },
+  { href: "/dev/alerts", label: "Bank alerts", match: ["/dev/alerts"], exact: false },
+  { href: "/dev/simulate", label: "Simulate", match: ["/dev/simulate"], exact: false },
+  { href: "/dev/parser", label: "Parser", match: ["/dev/parser"], exact: false },
 ];
 
 export function DevNav() {
@@ -22,8 +23,8 @@ export function DevNav() {
           <Logo />
         </Link>
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {LINKS.map(({ href, label, exact }) => {
-            const active = exact ? pathname === href : pathname.startsWith(href);
+          {LINKS.map(({ href, label, match, exact }) => {
+            const active = exact ? pathname === href : match.some((m) => pathname.startsWith(m));
             return (
               <Link
                 key={href}

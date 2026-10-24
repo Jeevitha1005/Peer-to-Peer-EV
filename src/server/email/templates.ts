@@ -50,6 +50,7 @@ export const emailParamSchemas = {
   BOOKING_EXPIRED_USER: z.object({ ...slot }),
   BOOKING_CANCELLED_USER: z.object({ ...slot, amountPaise: z.number().int(), reason: z.string() }),
   BOOKING_COMPLETED_USER: z.object({ ...slot, amountPaise: z.number().int(), utr: z.string() }),
+  DEV_TEST: z.object({ requestedBy: z.string(), requestedAt: z.string() }),
 } satisfies Record<EmailTemplate, z.ZodType>;
 
 export type EmailParams = { [K in EmailTemplate]: z.input<(typeof emailParamSchemas)[K]> };
@@ -218,6 +219,14 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
         { p: `Reason: ${p.reason}` },
         { p: `The provider will refund ${formatINR(p.amountPaise)} to you directly on UPI.` },
         { rows: [["Reference", p.reference], ["Charger", p.listingTitle], ["When", formatSlotRange(p.startAt, p.endAt)]] },
+      ]);
+    }
+    case "DEV_TEST": {
+      const p = emailParamSchemas.DEV_TEST.parse(rawParams);
+      return withSubject("Jeev test email", "Gmail sending works", [
+        { p: "This test email went through the outbox and the worker, so the whole email path is working." },
+        { rows: [["Requested by", p.requestedBy], ["Requested at", p.requestedAt]] },
+        { button: { label: "Open the developer console", href: `${baseUrl}/dev` } },
       ]);
     }
     case "BOOKING_COMPLETED_USER": {
