@@ -3,7 +3,9 @@
 export type Fix = { lat: number; lng: number; accuracyM: number };
 export type LocateResult = ({ ok: true } & Fix) | { ok: false; message: string };
 
-const OPTIONS: PositionOptions = { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 };
+/** Shared with /dev/diagnostics so the phone test uses exactly what search and the wizard use. */
+export const GEO_OPTIONS: PositionOptions = { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 };
+const OPTIONS = GEO_OPTIONS;
 
 function unavailableMessage(): string | null {
   if (typeof window === "undefined" || !("geolocation" in navigator)) return "This browser can't share your location. Search for a place instead.";

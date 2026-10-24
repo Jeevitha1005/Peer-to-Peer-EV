@@ -1,21 +1,13 @@
 "use client";
 
-import { Building2, ImagePlus, PlugZap, Trash2 } from "lucide-react";
+import { Building2, Camera, ImagePlus, PlugZap, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
-import { api, ApiError, apiUpload } from "@/lib/api";
-import {
-  MAX_PHOTO_BYTES,
-  MAX_PHOTO_EDGE_PX,
-  MAX_PHOTOS_PER_KIND,
-  MIN_PHOTO_SHORT_EDGE_PX,
-  PHOTO_KIND_LABEL,
-  PHOTO_KINDS,
-  PHOTO_TYPES,
-  type PhotoKindName,
-} from "@/lib/constants";
+import { api, ApiError } from "@/lib/api";
+import { MAX_PHOTOS_PER_KIND, PHOTO_KIND_LABEL, PHOTO_KINDS, PHOTO_TYPES, type PhotoKindName } from "@/lib/constants";
+import { prepareListingPhoto, uploadPreparedPhoto } from "@/lib/photo-prepare";
 import type { PhotoDto } from "@/server/listings/service";
 
 type Props = { listingId: string; photos: PhotoDto[]; onChange: (photos: PhotoDto[]) => void };
@@ -26,42 +18,9 @@ const KIND_HINT: Record<PhotoKindName, string> = {
 };
 const KIND_ICON = { BUILDING: Building2, CHARGER: PlugZap } as const;
 
-/** Rejects low-resolution images and scales big phone photos down to a sharp ≤1920 px JPEG before upload. */
-async function preparePhoto(file: File): Promise<{ ok: true; file: File } | { ok: false; message: string }> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    return { ok: false, message: "We couldn't read that image. Use a JPEG, PNG or WebP photo." };
-  }
-  const { width, height } = bitmap;
-  if (Math.min(width, height) < MIN_PHOTO_SHORT_EDGE_PX) {
-    bitmap.close();
-    return {
-      ok: false,
-      message: `That photo is too small (${width}×${height}). Use a clear photo at least ${MIN_PHOTO_SHORT_EDGE_PX} px on its short side — any phone camera photo works.`,
-    };
-  }
-  const scale = Math.min(1, MAX_PHOTO_EDGE_PX / Math.max(width, height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    bitmap.close();
-    return file.size <= MAX_PHOTO_BYTES ? { ok: true, file } : { ok: false, message: "That photo is over 5 MB. Pick a smaller one." };
-  }
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-  if (!blob) return { ok: false, message: "We couldn't process that photo. Try another one." };
-  return { ok: true, file: new File([blob], "photo.jpg", { type: "image/jpeg" }) };
-}
-
 export function PhotosStep({ listingId, photos, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const [uploadKind, setUploadKind] = useState<PhotoKindName>("BUILDING");
   const [uploading, setUploading] = useState<PhotoKindName | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -69,34 +28,27 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
   const [errors, setErrors] = useState<Partial<Record<PhotoKindName, string>>>({});
   const setKindError = (kind: PhotoKindName, message: string | undefined) => setErrors((e) => ({ ...e, [kind]: message }));
 
-  function pick(kind: PhotoKindName) {
+  function pick(kind: PhotoKindName, source: "camera" | "gallery") {
     setUploadKind(kind);
-    input.current?.click();
+    (source === "camera" ? camera : input).current?.click();
   }
 
   async function upload(file: File, kind: PhotoKindName) {
     setKindError(kind, undefined);
-    if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) {
-      setKindError(kind, "Photos must be JPEG, PNG or WebP images.");
-      return;
-    }
     setUploading(kind);
     try {
-      const prepared = await preparePhoto(file);
+      const prepared = await prepareListingPhoto(file);
       if (!prepared.ok) {
         setKindError(kind, prepared.message);
         return;
       }
-      const form = new FormData();
-      form.set("file", prepared.file);
-      form.set("kind", kind);
-      const photo = await apiUpload<PhotoDto>(`/api/provider/listings/${listingId}/photos`, form);
+      const photo = await uploadPreparedPhoto<PhotoDto>(`/api/provider/listings/${listingId}/photos`, prepared.file, kind);
       onChange([...photos, photo]);
     } catch (err) {
       setKindError(kind, err instanceof ApiError ? err.message : "Upload failed. Try again.");
     } finally {
       setUploading(null);
-      if (input.current) input.current.value = "";
+      for (const el of [input.current, camera.current]) if (el) el.value = "";
     }
   }
 
@@ -148,15 +100,30 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
                 </figure>
               ))}
               {ofKind.length < MAX_PHOTOS_PER_KIND && (
-                <button
-                  type="button"
-                  onClick={() => pick(kind)}
-                  disabled={uploading !== null}
-                  className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-sm text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-60"
-                >
-                  <ImagePlus className="size-6" strokeWidth={1.75} />
-                  {uploading === kind ? "Uploading…" : "Add photo"}
-                </button>
+                <div className="flex aspect-[4/3] flex-col overflow-hidden rounded-xl border border-dashed text-sm text-muted-foreground">
+                  {uploading === kind ? (
+                    <span className="flex flex-1 items-center justify-center">Uploading…</span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => pick(kind, "camera")}
+                        disabled={uploading !== null}
+                        className="flex min-h-11 flex-1 items-center justify-center gap-2 transition-colors hover:bg-muted/60 hover:text-primary disabled:opacity-60"
+                      >
+                        <Camera className="size-5" strokeWidth={1.75} /> Take photo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => pick(kind, "gallery")}
+                        disabled={uploading !== null}
+                        className="flex min-h-11 flex-1 items-center justify-center gap-2 border-t border-dashed transition-colors hover:bg-muted/60 hover:text-primary disabled:opacity-60"
+                      >
+                        <ImagePlus className="size-5" strokeWidth={1.75} /> Choose from gallery
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
             <div className="mt-2">
@@ -169,6 +136,18 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
         ref={input}
         type="file"
         accept={PHOTO_TYPES.join(",")}
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void upload(file, uploadKind);
+        }}
+      />
+      {/* Opens the rear camera directly on phones; desktops fall back to a file picker. */}
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
