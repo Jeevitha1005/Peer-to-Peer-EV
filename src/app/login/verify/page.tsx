@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AuthFormSkeleton, AuthShell } from "@/components/auth/auth-shell";
 import { VerifyForm } from "@/components/auth/verify-form";
 
-export const metadata: Metadata = { title: "Enter your code · Jeev" };
+export const metadata: Metadata = { title: "Enter your code · Plugo" };
 
 export default function VerifyPage() {
   return (

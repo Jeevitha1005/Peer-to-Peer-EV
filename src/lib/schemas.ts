@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONNECTOR_TYPES } from "@/lib/constants";
+import { CONNECTOR_TYPES, MAX_PRICE_PAISE, MAX_SOCKETS, MIN_PRICE_PAISE, PHOTO_KINDS, VEHICLE_TYPES } from "@/lib/constants";
 
 // Shared by route handlers (server) and forms (client).
 
@@ -42,12 +42,6 @@ export const meUpdateSchema = z.object({
     .or(z.literal("").transform(() => undefined)),
   upiPayeeName: optionalText(80),
   city: optionalText(60),
-  accountLast4: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, "Enter exactly the last 4 digits of the account.")
-    .optional()
-    .or(z.literal("").transform(() => undefined)),
 });
 
 export type MeUpdateInput = z.input<typeof meUpdateSchema>;
@@ -55,20 +49,61 @@ export type MeUpdateInput = z.input<typeof meUpdateSchema>;
 // ── Listings ──
 
 export const connectorSchema = z.enum(CONNECTOR_TYPES);
+export const vehicleSchema = z.enum(VEHICLE_TYPES, "Choose scooter or car.");
+export const photoKindSchema = z.enum(PHOTO_KINDS);
 
-export const listingDetailsSchema = z.object({
+const socketCountSchema = (what: string) =>
+  z.number(`Enter how many ${what} you have.`).int(`Enter a whole number of ${what}.`).min(0).max(MAX_SOCKETS, `At most ${MAX_SOCKETS} ${what}.`);
+
+const listingDetailsBase = z.object({
   title: z.string().trim().min(5, "The title needs at least 5 characters.").max(80, "Keep the title under 80 characters."),
   description: z.string().trim().max(600, "Keep the description under 600 characters."),
-  connectorTypes: z.array(connectorSchema).min(1, "Pick at least one connector type."),
-  powerWatts: z.number().int().min(1000, "Power must be at least 1 kW.").max(350_000, "Power can't be more than 350 kW."),
+  carSockets: socketCountSchema("car sockets"),
+  scooterPoints: socketCountSchema("scooter charging points"),
+  connectorTypes: z.array(connectorSchema),
+  powerWatts: z
+    .number("Enter the total electricity capacity in watts.")
+    .int("Enter the capacity in whole watts.")
+    .min(500, "Total capacity must be at least 500 W.")
+    .max(350_000, "Total capacity can't be more than 350,000 W."),
 });
 
+/** Cross-field listing rules, shared by the forms, the create/update schemas and the service (which merges in saved values). */
+export function listingRuleIssue(v: {
+  openMinute?: number;
+  closeMinute?: number;
+  carSockets?: number;
+  scooterPoints?: number;
+  connectorTypes?: readonly string[];
+}): { message: string; path: string[] } | null {
+  if (v.carSockets !== undefined && v.scooterPoints !== undefined && v.carSockets + v.scooterPoints < 1) {
+    return { message: "Add at least one car socket or scooter charging point.", path: ["carSockets"] };
+  }
+  if (v.carSockets !== undefined && v.carSockets > 0 && v.connectorTypes !== undefined && v.connectorTypes.length === 0) {
+    return { message: "Pick the connector types your car sockets have.", path: ["connectorTypes"] };
+  }
+  if (v.openMinute !== undefined && v.closeMinute !== undefined && v.closeMinute < v.openMinute + 30) {
+    return { message: "Closing time must be at least 30 minutes after opening time.", path: ["closeMinute"] };
+  }
+  return null;
+}
+
+const withListingRules = <T extends z.ZodType<Parameters<typeof listingRuleIssue>[0]>>(schema: T) =>
+  schema.superRefine((v, ctx) => {
+    const issue = listingRuleIssue(v);
+    if (issue) ctx.addIssue({ code: "custom", ...issue });
+  });
+
+export const listingDetailsSchema = withListingRules(listingDetailsBase);
+
 export const listingLocationSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  addressLine: z.string().trim().min(3, "Add the street address.").max(200),
+  lat: z.number("Set the exact latitude.").min(-90, "Latitude must be between -90 and 90.").max(90, "Latitude must be between -90 and 90."),
+  lng: z.number("Set the exact longitude.").min(-180, "Longitude must be between -180 and 180.").max(180, "Longitude must be between -180 and 180."),
+  buildingName: z.string().trim().min(2, "Add the building name or house number.").max(120, "Keep the building name under 120 characters."),
+  addressLine: z.string().trim().min(3, "Add the street and area.").max(200),
   landmark: z.string().trim().max(120).optional(),
   city: z.string().trim().min(2, "Add the city.").max(60),
+  state: z.string().trim().min(2, "Add the state.").max(60),
   pincode: z.string().trim().regex(/^\d{6}$/, "Pincode must be 6 digits."),
   accessInstructions: z.string().trim().max(600, "Keep access instructions under 600 characters."),
 });
@@ -77,19 +112,19 @@ const listingHoursBase = z.object({
   openMinute: z.number().int().min(0).max(1410).multipleOf(30),
   closeMinute: z.number().int().min(30).max(1440).multipleOf(30),
   openDays: z.array(z.number().int().min(1).max(7)).min(1, "Pick at least one open day."),
-  pricePerHourPaise: z.number().int().min(1000, "The minimum price is ₹10 per hour.").max(100_000, "The maximum price is ₹1,000 per hour."),
+  pricePerHourPaise: z
+    .number("Enter the price per hour.")
+    .int("Use whole paise (for example ₹4.50).")
+    .min(MIN_PRICE_PAISE, "The minimum price is ₹3 per hour.")
+    .max(MAX_PRICE_PAISE, "The maximum price is ₹10 per hour."),
 });
 
-const hoursRule = (v: { openMinute?: number; closeMinute?: number }) =>
-  v.openMinute === undefined || v.closeMinute === undefined || v.closeMinute >= v.openMinute + 30;
-const hoursIssue = { message: "Closing time must be at least 30 minutes after opening time.", path: ["closeMinute"] };
+export const listingHoursSchema = withListingRules(listingHoursBase);
 
-export const listingHoursSchema = listingHoursBase.refine(hoursRule, hoursIssue);
+const listingBase = z.object({ ...listingDetailsBase.shape, ...listingLocationSchema.shape, ...listingHoursBase.shape });
 
-const listingBase = z.object({ ...listingDetailsSchema.shape, ...listingLocationSchema.shape, ...listingHoursBase.shape });
-
-export const listingCreateSchema = listingBase.extend({ isActive: z.boolean().default(false) }).refine(hoursRule, hoursIssue);
-export const listingUpdateSchema = listingBase.partial().extend({ isActive: z.boolean().optional() }).refine(hoursRule, hoursIssue);
+export const listingCreateSchema = withListingRules(listingBase.extend({ isActive: z.boolean().default(false) }));
+export const listingUpdateSchema = withListingRules(listingBase.partial().extend({ isActive: z.boolean().optional() }));
 
 export type ListingCreateInput = z.output<typeof listingCreateSchema>;
 export type ListingUpdateInput = z.output<typeof listingUpdateSchema>;
@@ -101,11 +136,15 @@ export const idSchema = z.guid();
 export const nearbyQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
-  radiusKm: z.coerce.number().min(1).max(25).default(5),
+  radiusKm: z.coerce.number().min(1).max(50).default(5),
+  vehicle: vehicleSchema,
   connector: connectorSchema.optional(),
 });
 
+export const citiesQuerySchema = z.object({ vehicle: vehicleSchema });
+
 export const slotsQuerySchema = z.object({
+  vehicle: vehicleSchema,
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-24.")
@@ -114,6 +153,12 @@ export const slotsQuerySchema = z.object({
 
 export const bookingCreateSchema = z.object({
   listingId: idSchema,
+  vehicleType: vehicleSchema,
   startAt: z.iso.datetime({ offset: true }),
   durationMinutes: z.number().int().positive(),
+});
+
+export const reviewCreateSchema = z.object({
+  rating: z.number().int().min(1, "Pick 1 to 5 stars.").max(5, "Pick 1 to 5 stars."),
+  comment: z.string().trim().max(500, "Keep the review under 500 characters.").default(""),
 });

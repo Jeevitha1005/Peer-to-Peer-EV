@@ -15,7 +15,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Jeev — EV charging spots near you",
+  title: "Plugo — EV charging spots near you",
   description: "Book a neighbour's EV charger or parking spot by the half hour and pay them directly with UPI.",
 };
 

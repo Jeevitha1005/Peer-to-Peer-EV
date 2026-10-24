@@ -20,7 +20,6 @@ type Props = {
     upiVpa: string | null;
     upiPayeeName: string | null;
     city: string | null;
-    accountLast4: string | null;
   };
 };
 
@@ -44,7 +43,6 @@ export function OnboardingForm({ user, mode = "onboarding" }: Props & { mode?: "
     upiVpa: user.upiVpa ?? "",
     upiPayeeName: user.upiPayeeName ?? "",
     city: user.city ?? "",
-    accountLast4: user.accountLast4 ?? "",
   });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -85,11 +83,11 @@ export function OnboardingForm({ user, mode = "onboarding" }: Props & { mode?: "
     <>
       <p className="text-sm font-medium text-primary">{isProfile ? user.email : ROLE_LABEL[user.role]}</p>
       <h1 className="mt-1 text-2xl font-semibold">
-        {isProfile ? "Your profile" : isProvider ? "Set up your provider profile" : "Welcome to Jeev"}
+        {isProfile ? "Your profile" : isProvider ? "Set up your provider profile" : "Welcome to Plugo"}
       </h1>
       <p className="mt-1.5 text-sm text-muted-foreground">
         {isProvider
-          ? "Drivers pay this UPI ID directly. Jeev never handles the money."
+          ? "Drivers pay this UPI ID directly. Plugo never handles the money."
           : `Logged in as ${user.email}. Tell us what to call you.`}
       </p>
 
@@ -103,14 +101,15 @@ export function OnboardingForm({ user, mode = "onboarding" }: Props & { mode?: "
             <Field id="upiVpa" label="UPI ID" hint="For example yourname@okaxis or 9xxxxxxxxx@ybl.">
               <Input id="upiVpa" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourname@okaxis" value={form.upiVpa} onChange={set("upiVpa")} className="h-11" />
             </Field>
-            <Field id="upiPayeeName" label="Name on that UPI ID" hint="Drivers see this name in their UPI app before paying.">
+            <Field
+              id="upiPayeeName"
+              label="Name on that UPI ID"
+              hint="Type it exactly as your UPI app shows it. Drivers are told to check this name before paying, so a mismatch makes them stop."
+            >
               <Input id="upiPayeeName" value={form.upiPayeeName} onChange={set("upiPayeeName")} className="h-11" />
             </Field>
             <Field id="city" label="City">
               <Input id="city" autoComplete="address-level2" value={form.city} onChange={set("city")} className="h-11" />
-            </Field>
-            <Field id="accountLast4" label="Last 4 digits of the linked bank account (optional)" hint="Helps match bank credit alerts to you automatically.">
-              <Input id="accountLast4" inputMode="numeric" maxLength={4} value={form.accountLast4} onChange={set("accountLast4")} className="h-11 w-32" />
             </Field>
           </>
         )}

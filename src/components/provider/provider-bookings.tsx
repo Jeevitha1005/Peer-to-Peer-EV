@@ -88,7 +88,7 @@ export function ProviderBookings() {
                       {b.userName} · {formatINR(b.amountPaise)}
                     </Link>
                     <p className="text-sm text-muted-foreground">
-                      {b.reference} · {b.listingTitle} · {formatSlotRange(b.startAt, b.endAt)}
+                      {b.reference} · {b.listingTitle} · {b.spot} · {formatSlotRange(b.startAt, b.endAt)}
                     </p>
                     {b.utr && <p className="mt-1 text-xs text-muted-foreground">UTR <span className="font-mono">{b.utr}</span></p>}
                     {b.cancelReason && <p className="mt-1 text-xs text-muted-foreground">Reason: {b.cancelReason}</p>}

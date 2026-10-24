@@ -32,7 +32,7 @@ export function PaymentsToCheck({ items }: { items: ProviderBookingDto[] }) {
                   <Link href={`/bookings/${b.id}`} className="hover:text-foreground">
                     {b.reference}
                   </Link>{" "}
-                  · {b.listingTitle} · {formatSlotRange(b.startAt, b.endAt)}
+                  · {b.listingTitle} · {b.spot} · {formatSlotRange(b.startAt, b.endAt)}
                 </p>
               </div>
               {b.utrSubmittedAt && <p className="text-xs text-muted-foreground">UTR sent {formatDateTime(b.utrSubmittedAt)}</p>}

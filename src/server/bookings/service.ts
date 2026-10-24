@@ -2,11 +2,20 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { DateTime } from "luxon";
 import type { Booking, BookingStatus, Prisma, User } from "@/generated/prisma/client";
-import { needsOnboarding } from "@/lib/constants";
+import { isVehicleType, needsOnboarding, socketCount, socketLabel, type VehicleType } from "@/lib/constants";
 import { idSchema } from "@/lib/schemas";
 import { IST } from "@/lib/time";
 import { computeAmountPaise } from "@/server/bookings/pricing";
-import { bookingDays, checkBookingRequest, generateSlots, type BookingDay, type Slot, type SlotConfig } from "@/server/bookings/slots";
+import {
+  bookingDays,
+  checkBookingRequest,
+  freeSocketNumbers,
+  generateSlots,
+  type BookingDay,
+  type Slot,
+  type SlotConfig,
+  type SocketBusy,
+} from "@/server/bookings/slots";
 import { db } from "@/server/db";
 import { isOverlapError, isUniqueViolation } from "@/server/db-errors";
 import { enqueueEmail } from "@/server/email/outbox";
@@ -28,49 +37,59 @@ export function slotConfig(): SlotConfig {
 
 const notFound = () => new AppError("NOT_FOUND", "We couldn't find that charger.");
 
+const noSockets = (vehicle: VehicleType) =>
+  new AppError("VALIDATION_ERROR", vehicle === "CAR" ? "This charger has no car sockets." : "This charger has no scooter charging points.");
+
+/** Active bookings per socket (index 0 = socket 1) for one vehicle type, overlapping [from, to). */
+async function busyBySocket(listingId: string, vehicle: VehicleType, count: number, from: Date, to: Date): Promise<SocketBusy> {
+  const busy = await db.booking.findMany({
+    where: { listingId, vehicleType: vehicle, status: { in: ACTIVE_BOOKING_STATUSES }, startAt: { lt: to }, endAt: { gt: from } },
+    select: { startAt: true, endAt: true, socketNo: true },
+  });
+  return Array.from({ length: count }, (_, i) => busy.filter((b) => b.socketNo === i + 1));
+}
+
 export async function getListingSlots(
   listingId: string,
+  vehicle: VehicleType,
   date: string | undefined,
-): Promise<{ date: string; days: BookingDay[]; slots: Slot[]; pricePerHourPaise: number }> {
+): Promise<{ date: string; days: BookingDay[]; slots: Slot[]; pricePerHourPaise: number; sockets: number }> {
   if (!idSchema.safeParse(listingId).success) throw notFound();
   const listing = await db.listing.findFirst({
     where: { id: listingId, isActive: true },
-    select: { openMinute: true, closeMinute: true, openDays: true, pricePerHourPaise: true },
+    select: { openMinute: true, closeMinute: true, openDays: true, pricePerHourPaise: true, carSockets: true, scooterPoints: true },
   });
   if (!listing) throw notFound();
+  const count = socketCount(listing, vehicle);
+  if (count === 0) throw noSockets(vehicle);
 
   const now = new Date();
   const day = date ? DateTime.fromISO(date, { zone: IST }) : DateTime.fromJSDate(now).setZone(IST);
   if (!day.isValid) throw new AppError("VALIDATION_ERROR", "Use a date like 2026-10-24.");
   const dayStart = day.startOf("day");
-
-  const busy = await db.booking.findMany({
-    where: {
-      listingId,
-      status: { in: ACTIVE_BOOKING_STATUSES },
-      startAt: { lt: dayStart.plus({ days: 1 }).toJSDate() },
-      endAt: { gt: dayStart.toJSDate() },
-    },
-    select: { startAt: true, endAt: true },
-  });
+  const sockets = await busyBySocket(listingId, vehicle, count, dayStart.toJSDate(), dayStart.plus({ days: 1 }).toJSDate());
 
   const isoDate = dayStart.toISODate() ?? "";
   return {
     date: isoDate,
     days: bookingDays(now, listing, env.BOOKING_HORIZON_DAYS),
-    slots: generateSlots({ date: isoDate, hours: listing, busy, now, config: slotConfig() }),
+    slots: generateSlots({ date: isoDate, hours: listing, sockets, now, config: slotConfig() }),
     pricePerHourPaise: listing.pricePerHourPaise,
+    sockets: count,
   };
 }
 
 const REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newReference(): string {
-  let ref = "JEV-";
+  let ref = "PLG-";
   for (let i = 0; i < 6; i++) ref += REF_ALPHABET[randomInt(REF_ALPHABET.length)];
   return ref;
 }
 
-export async function createBooking(user: User, input: { listingId: string; startAt: Date; durationMinutes: number }): Promise<Booking> {
+export async function createBooking(
+  user: User,
+  input: { listingId: string; vehicleType: VehicleType; startAt: Date; durationMinutes: number },
+): Promise<Booking> {
   if (needsOnboarding(user)) throw new AppError("PROFILE_INCOMPLETE", "Add your name in your profile before booking.");
 
   const listing = await db.listing.findFirst({
@@ -79,6 +98,8 @@ export async function createBooking(user: User, input: { listingId: string; star
   });
   if (!listing) throw notFound();
   if (!listing.provider.upiVpa) throw new AppError("PROFILE_INCOMPLETE", "This charger can't take bookings right now.");
+  const count = socketCount(listing, input.vehicleType);
+  if (count === 0) throw noSockets(input.vehicleType);
 
   const now = new Date();
   const problem = checkBookingRequest({ startAt: input.startAt, durationMinutes: input.durationMinutes, hours: listing, now, config: slotConfig() });
@@ -86,15 +107,23 @@ export async function createBooking(user: User, input: { listingId: string; star
 
   // Double-click rule: the same user asking for the same slot again gets the booking they already have.
   const findOwnPending = () =>
-    db.booking.findFirst({ where: { userId: user.id, listingId: listing.id, startAt: input.startAt, status: "PENDING_PAYMENT" } });
+    db.booking.findFirst({
+      where: { userId: user.id, listingId: listing.id, vehicleType: input.vehicleType, startAt: input.startAt, status: "PENDING_PAYMENT" },
+    });
   const existing = await findOwnPending();
   if (existing) return existing;
 
   const endAt = new Date(input.startAt.getTime() + input.durationMinutes * 60_000);
   const amountPaise = computeAmountPaise(listing.pricePerHourPaise, input.durationMinutes);
   const payeeName = listing.provider.upiPayeeName ?? listing.provider.fullName ?? "Provider";
+  const taken = () => new AppError("SLOT_UNAVAILABLE", "That slot was just taken. Pick another time.");
 
-  for (let attempt = 0; ; attempt++) {
+  // Try each socket that looks free; if another driver grabs it first, the exclusion constraint (23P01) sends us to the next.
+  const candidates = freeSocketNumbers(await busyBySocket(listing.id, input.vehicleType, count, input.startAt, endAt), input.startAt, endAt);
+  if (candidates.length === 0) throw taken();
+
+  for (let attempt = 0, socket = 0; ; attempt++) {
+    const socketNo = candidates[socket]!;
     try {
       const booking = await db.$transaction(async (tx) => {
         const created = await tx.booking.create({
@@ -103,6 +132,8 @@ export async function createBooking(user: User, input: { listingId: string; star
             listingId: listing.id,
             userId: user.id,
             providerId: listing.providerId,
+            vehicleType: input.vehicleType,
+            socketNo,
             startAt: input.startAt,
             endAt,
             durationMinutes: input.durationMinutes,
@@ -129,17 +160,19 @@ export async function createBooking(user: User, input: { listingId: string; star
             payeeVpa: created.payeeVpa,
             payeeName,
             paymentWindowMin: env.PAYMENT_WINDOW_MIN,
+            spot: socketLabel(input.vehicleType, socketNo),
           },
         });
         return created;
       });
-      log.info("booking.created", { bookingId: booking.id, listingId: listing.id });
+      log.info("booking.created", { bookingId: booking.id, listingId: listing.id, socketNo });
       return booking;
     } catch (err) {
       if (isOverlapError(err)) {
         const mine = await findOwnPending();
         if (mine) return mine;
-        throw new AppError("SLOT_UNAVAILABLE", "That slot was just taken. Pick another time.");
+        if (++socket < candidates.length) continue;
+        throw taken();
       }
       if (isUniqueViolation(err, "reference") && attempt < 2) continue;
       throw err;
@@ -153,7 +186,10 @@ const viewInclude = {
   provider: { select: { email: true } },
   payment: { select: { utr: true, status: true, submittedAt: true, verifiedVia: true } },
   events: { orderBy: { createdAt: "asc" }, select: { toStatus: true, actorType: true, reason: true, createdAt: true } },
+  review: { select: { rating: true, comment: true } },
 } as const;
+
+const vehicleOf = (b: { vehicleType: string }): VehicleType => (isVehicleType(b.vehicleType) ? b.vehicleType : "CAR");
 
 type ViewRow = Prisma.BookingGetPayload<{ include: typeof viewInclude }>;
 
@@ -165,6 +201,9 @@ export type BookingViewDto = {
   listingId: string;
   listingTitle: string;
   userName: string;
+  vehicleType: VehicleType;
+  /** "Car socket 2" / "Scooter point 1". */
+  spot: string;
   startAt: string;
   endAt: string;
   durationMinutes: number;
@@ -180,9 +219,11 @@ export type BookingViewDto = {
   payment: { utr: string; status: string; submittedAt: string } | null;
   /** Exact spot: only when CONFIRMED or COMPLETED (Security rule 4). */
   location: {
+    buildingName: string;
     addressLine: string;
     landmark: string | null;
     city: string;
+    state: string;
     pincode: string;
     lat: number;
     lng: number;
@@ -190,6 +231,9 @@ export type BookingViewDto = {
     providerEmail: string;
   } | null;
   events: { toStatus: BookingStatus; actorType: string; reason: string | null; createdAt: string }[];
+  review: { rating: number; comment: string } | null;
+  /** The driver can rate a COMPLETED booking once. */
+  canReview: boolean;
   /** Lets the browser correct its clock for the countdown. Rules never use the browser clock. */
   serverNow: string;
 };
@@ -204,6 +248,8 @@ function toView(b: ViewRow, viewer: BookingViewDto["viewer"]): BookingViewDto {
     listingId: b.listingId,
     listingTitle: b.listing.title,
     userName: b.user.fullName ?? b.user.email,
+    vehicleType: vehicleOf(b),
+    spot: socketLabel(vehicleOf(b), b.socketNo),
     startAt: b.startAt.toISOString(),
     endAt: b.endAt.toISOString(),
     durationMinutes: b.durationMinutes,
@@ -219,9 +265,11 @@ function toView(b: ViewRow, viewer: BookingViewDto["viewer"]): BookingViewDto {
     payment: b.payment ? { utr: b.payment.utr, status: b.payment.status, submittedAt: b.payment.submittedAt.toISOString() } : null,
     location: revealed
       ? {
+          buildingName: b.listing.buildingName,
           addressLine: b.listing.addressLine,
           landmark: b.listing.landmark,
           city: b.listing.city,
+          state: b.listing.state,
           pincode: b.listing.pincode,
           lat: b.listing.lat,
           lng: b.listing.lng,
@@ -230,6 +278,8 @@ function toView(b: ViewRow, viewer: BookingViewDto["viewer"]): BookingViewDto {
         }
       : null,
     events: b.events.map((e) => ({ toStatus: e.toStatus, actorType: e.actorType, reason: e.reason, createdAt: e.createdAt.toISOString() })),
+    review: b.review,
+    canReview: viewer === "USER" && b.status === "COMPLETED" && !b.review,
     serverNow: new Date().toISOString(),
   };
 }
@@ -250,6 +300,7 @@ export type BookingListItemDto = {
   reference: string;
   status: BookingStatus;
   listingTitle: string;
+  spot: string;
   startAt: string;
   endAt: string;
   amountPaise: number;
@@ -267,8 +318,26 @@ export async function listUserBookings(userId: string): Promise<BookingListItemD
     reference: b.reference,
     status: b.status,
     listingTitle: b.listing.title,
+    spot: socketLabel(vehicleOf(b), b.socketNo),
     startAt: b.startAt.toISOString(),
     endAt: b.endAt.toISOString(),
     amountPaise: b.amountPaise,
   }));
+}
+
+/** Only the driver of a COMPLETED booking can rate it, once. Reviews are the trust signal shown on listings. */
+export async function createReview(user: User, bookingId: string, input: { rating: number; comment: string }): Promise<BookingViewDto> {
+  const view = await getBookingForViewer(user, bookingId);
+  if (!view || view.viewer !== "USER") throw new AppError("NOT_FOUND", "We couldn't find that booking.");
+  if (!view.canReview) {
+    throw new AppError("INVALID_TRANSITION", view.review ? "You've already reviewed this booking." : "You can review a booking once it's completed.");
+  }
+  try {
+    await db.review.create({ data: { bookingId, listingId: view.listingId, rating: input.rating, comment: input.comment } });
+  } catch (err) {
+    if (isUniqueViolation(err, "booking_id")) throw new AppError("INVALID_TRANSITION", "You've already reviewed this booking.");
+    throw err;
+  }
+  log.info("review.created", { bookingId, rating: input.rating });
+  return (await getBookingForViewer(user, bookingId))!;
 }

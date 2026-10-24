@@ -1,12 +1,13 @@
-# PLAYBOOK.md — How to Build Jeev (Rules for the AI + Step-by-Step Plan)
+# PLAYBOOK.md — How to Build Plugo (Rules for the AI + Step-by-Step Plan)
 
 > **AI assistant: read this whole file first.** Then read ONLY the `ARCHITECTURE.md` sections listed for the current phase.
 > If your tool auto-loads `CLAUDE.md` / `AGENTS.md`, put one line in it: `Read PLAYBOOK.md first and follow it.`
 > (If create-next-app makes an `AGENTS.md`, keep it and add that line at the top.)
 > `ARCHITECTURE.md` decides WHAT to build. This file decides HOW, IN WHAT ORDER, and HOW MUCH TO TEST.
 
-**Project:** Jeev, an EV charging / parking-spot sharing website (college mini project, small demo, not a hackathon).
-**Status:** All phases done. Phase 11: pnpm test 16/16, pnpm smoke 7/7 PASS. Remaining: the manual demo checklist (§9) on real phones.
+**Project:** Plugo, an EV charging spot sharing website for scooters and cars (college mini project, small demo, not a hackathon).
+**Name:** the product is **Plugo**. "Jeev" was the internal dev name; it must never appear in the UI, emails or booking references (`PLG-XXXXXX`). Older docs (ARCHITECTURE.md) still say Jeev.
+**Status:** Phases 0–11 done. Phase 12 (client feedback, see §3) supersedes ARCHITECTURE.md where they differ. Remaining: the manual demo checklist (§9) on real phones.
 **Budget:** ₹0. Every tool is free with no credit card. **Never add a paid service.**
 
 ---
@@ -190,6 +191,19 @@ export default defineConfig({
 - [ ] `pnpm test` (the 2 files).
 - [ ] `pnpm smoke`: `scripts/smoke.ts` calls the running server using two session cookies the student copies from the browser after logging in (`SMOKE_USER_COOKIE`, `SMOKE_DEV_COOKIE` env vars). Steps: nearby search → slots → book → submit UTR `499999999999` → `/api/dev/simulate-alert` → expect status CONFIRMED. Print PASS/FAIL per step.
 - [ ] The manual demo checklist (§9). Fix only failures. Done.
+
+### Phase 12 — Client feedback (supersedes ARCHITECTURE.md where they differ)
+- **Branding:** Plugo everywhere user-facing; references `PLG-`; session cookie `plugo_session`.
+- **Vehicle type:** drivers must pick **Scooter** or **Car** (search page and booking panel; never defaulted). Search, slots and bookings take `vehicle`; a scooter search never shows car-only chargers.
+- **Inventory:** listings have `car_sockets` and `scooter_points` (0–20, at least 1 total) and total capacity `power_watts` (entered in watts). Car connectors are required only when there are car sockets.
+- **Double booking:** each booking holds one socket (`vehicle_type`, `socket_no`). The exclusion constraint is now per `(listing_id, vehicle_type, socket_no)`. A start time is offered while any socket of that type is free (`generateSlots` takes per-socket busy lists), and `createBooking` tries free sockets in order, moving to the next on `23P01`.
+- **Location:** building name/number, street & area, landmark (optional), city, state, pincode, plus exact lat/lng (editable, or "I'm at the charger" GPS). Revealed with directions only after CONFIRMED.
+- **Photos:** kinds `BUILDING` and `CHARGER`, ≥1 of each to publish, ≤3 each, short side ≥720 px; the browser scales them to ≤1920 px JPEG before upload (server limit 5 MB).
+- **Price:** ₹3–₹10 per hour (`price_ck` 300–1000 paise).
+- **Trust (still no KYC):** ratings only from drivers of COMPLETED bookings (`reviews`, one per booking), provider stats, listing checks, the "Trusted provider" badge (≥3 completed, avg ≥4, all checks), and "check the UPI name before you pay" on the pay panel.
+- **Travel:** search any city/area (radius up to 50 km) and "Travelling? chargers in …" city chips (`/api/listings/cities`).
+- **Removed:** the provider's optional "last 4 digits of bank account" field and the ACCOUNT_MISMATCH check.
+- Migration: `20261024120000_plugo_feedback` (hand-written; keep its constraints in any later migration).
 
 ---
 

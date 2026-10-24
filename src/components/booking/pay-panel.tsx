@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Smartphone } from "lucide-react";
+import { Copy, ShieldCheck, Smartphone } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -76,6 +76,14 @@ export function PayPanel({ booking, onChange, onExpire }: Props) {
             If your UPI app blocks the link, copy the UPI ID and pay {amount} by hand. Add {booking.reference} as the note if you can.
           </p>
         </div>
+      </div>
+
+      <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-warning" strokeWidth={1.75} />
+        <p>
+          <span className="font-medium">Before you pay, check the name.</span> Your UPI app should show <span className="font-semibold">{booking.payeeName}</span>{" "}
+          for {booking.payeeVpa}. If it shows a different name, don&apos;t pay. Cancel this booking instead.
+        </p>
       </div>
 
       <div className="border-t pt-5">

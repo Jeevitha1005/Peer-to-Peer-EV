@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react";
 import Link from "next/link";
+import { formatWatts } from "@/lib/constants";
 import { formatINRShort } from "@/lib/money";
 import { listRecentListings, type RecentListingDto } from "@/server/listings/search";
 
@@ -22,7 +23,7 @@ function Chip({ l, hidden }: { l: RecentListingDto; hidden?: boolean }) {
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold">{l.title}</span>
         <span className="block text-xs text-muted-foreground">
-          {l.city} · {l.powerWatts / 1000} kW · {formatINRShort(l.pricePerHourPaise)}/h
+          {l.city} · {formatWatts(l.powerWatts)} · {formatINRShort(l.pricePerHourPaise)}/h
         </span>
       </span>
     </Link>

@@ -8,12 +8,16 @@ const BASE = "https://nominatim.openstreetmap.org";
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 200;
 
-export type GeoAddress = { addressLine: string; city: string; pincode: string };
+export type GeoAddress = { buildingName: string; addressLine: string; city: string; state: string; pincode: string };
 export type GeoResult = { label: string; lat: number; lng: number; address: GeoAddress };
 
 const addressSchema = z
   .object({
     house_number: z.string().optional(),
+    building: z.string().optional(),
+    amenity: z.string().optional(),
+    shop: z.string().optional(),
+    office: z.string().optional(),
     road: z.string().optional(),
     neighbourhood: z.string().optional(),
     suburb: z.string().optional(),
@@ -22,6 +26,7 @@ const addressSchema = z
     village: z.string().optional(),
     county: z.string().optional(),
     state_district: z.string().optional(),
+    state: z.string().optional(),
     postcode: z.string().optional(),
   })
   .partial();
@@ -41,8 +46,10 @@ function toResult(place: z.infer<typeof placeSchema>): GeoResult {
     lat: place.lat,
     lng: place.lon,
     address: {
-      addressLine: [a.house_number, a.road, a.neighbourhood ?? a.suburb].filter(Boolean).join(", "),
+      buildingName: [a.house_number, a.building ?? a.amenity ?? a.shop ?? a.office].filter(Boolean).join(", "),
+      addressLine: [a.road, a.neighbourhood ?? a.suburb].filter(Boolean).join(", "),
       city: a.city ?? a.town ?? a.village ?? a.state_district ?? a.county ?? "",
+      state: a.state ?? "",
       pincode: /^\d{6}$/.test(pincode) ? pincode : "",
     },
   };
@@ -63,7 +70,7 @@ async function nominatim(path: string, params: Record<string, string>): Promise<
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastCallAt = Date.now();
     const res = await fetch(url, {
-      headers: { "User-Agent": `Jeev-College-Demo/1.0 (${env.GMAIL_USER})`, "Accept-Language": "en" },
+      headers: { "User-Agent": `Plugo-College-Demo/1.0 (${env.GMAIL_USER})`, "Accept-Language": "en" },
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`nominatim ${res.status}`);

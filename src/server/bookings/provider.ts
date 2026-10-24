@@ -1,6 +1,7 @@
 import "server-only";
 import { DateTime } from "luxon";
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
+import { isVehicleType, socketLabel } from "@/lib/constants";
 import { IST } from "@/lib/time";
 import { db } from "@/server/db";
 
@@ -9,6 +10,8 @@ export type ProviderBookingDto = {
   reference: string;
   status: BookingStatus;
   listingTitle: string;
+  /** "Car socket 2" / "Scooter point 1". */
+  spot: string;
   userName: string;
   userEmail: string;
   startAt: string;
@@ -35,6 +38,7 @@ function toDto(b: BookingRow, now: number): ProviderBookingDto {
     reference: b.reference,
     status: b.status,
     listingTitle: b.listing.title,
+    spot: socketLabel(isVehicleType(b.vehicleType) ? b.vehicleType : "CAR", b.socketNo),
     userName: b.user.fullName ?? b.user.email,
     userEmail: b.user.email,
     startAt: b.startAt.toISOString(),

@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { requirePageRole } from "@/server/auth/guards";
 import { getBookingForViewer } from "@/server/bookings/service";
 
-export const metadata: Metadata = { title: "Booking · Jeev" };
+export const metadata: Metadata = { title: "Booking · Plugo" };
 
 type Params = { params: Promise<{ id: string }> };
 

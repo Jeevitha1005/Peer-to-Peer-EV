@@ -5,7 +5,7 @@ import { ListingWizard } from "@/components/provider/listing-wizard";
 import { requirePageRole } from "@/server/auth/guards";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "New listing · Jeev" };
+export const metadata: Metadata = { title: "New listing · Plugo" };
 
 async function NewListing() {
   const user = await requirePageRole("PROVIDER");

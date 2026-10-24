@@ -9,7 +9,7 @@ import { formatSlotRange } from "@/lib/time";
 import { requirePageRole } from "@/server/auth/guards";
 import { listProviderBookings, listUpcomingProviderBookings, providerSummary } from "@/server/bookings/provider";
 
-export const metadata: Metadata = { title: "Dashboard · Jeev" };
+export const metadata: Metadata = { title: "Dashboard · Plugo" };
 
 async function Dashboard() {
   const user = await requirePageRole("PROVIDER");
@@ -62,7 +62,7 @@ async function Dashboard() {
                   <span>
                     <span className="font-medium">{b.userName}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {b.listingTitle} · {formatSlotRange(b.startAt, b.endAt)}
+                      {b.listingTitle} · {b.spot} · {formatSlotRange(b.startAt, b.endAt)}
                     </span>
                   </span>
                   <span className="font-semibold">{formatINR(b.amountPaise)}</span>

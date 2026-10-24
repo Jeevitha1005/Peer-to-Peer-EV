@@ -6,7 +6,7 @@ import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { publicUser } from "@/server/auth/guards";
 import { getSession } from "@/server/auth/session";
 
-export const metadata: Metadata = { title: "Your profile · Jeev" };
+export const metadata: Metadata = { title: "Your profile · Plugo" };
 
 async function Onboarding() {
   const session = await getSession();

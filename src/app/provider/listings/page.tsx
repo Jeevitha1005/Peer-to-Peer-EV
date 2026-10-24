@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { listProviderListings } from "@/server/listings/service";
 
-export const metadata: Metadata = { title: "Your listings · Jeev" };
+export const metadata: Metadata = { title: "Your listings · Plugo" };
 
 const addClass = cn(buttonVariants(), "bg-brand-gradient h-11 px-5 transition-transform duration-150 hover:opacity-95 active:scale-[0.97]");
 

@@ -19,12 +19,12 @@ const selectClass = "h-11 w-full rounded-lg border border-input bg-transparent p
 
 export function SimulateForm({ providers, pending }: Props) {
   const router = useRouter();
-  const [form, setForm] = useState({ utr: "", amountRupees: "", providerId: providers[0]?.id ?? "", accountLast4: "" });
+  const [form, setForm] = useState({ utr: "", amountRupees: "", providerId: providers[0]?.id ?? "" });
   const [result, setResult] = useState<BankAlert | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function simulate(body: { utr: string; amountRupees: number; providerId: string; accountLast4?: string }) {
+  async function simulate(body: { utr: string; amountRupees: number; providerId: string }) {
     setBusy(true);
     setError(null);
     try {
@@ -42,7 +42,7 @@ export function SimulateForm({ providers, pending }: Props) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void simulate({ utr: form.utr, amountRupees: Number(form.amountRupees), providerId: form.providerId, accountLast4: form.accountLast4 || undefined });
+    void simulate({ utr: form.utr, amountRupees: Number(form.amountRupees), providerId: form.providerId });
   }
 
   return (
@@ -79,15 +79,9 @@ export function SimulateForm({ providers, pending }: Props) {
             <Label htmlFor="sim-utr">UTR</Label>
             <Input id="sim-utr" inputMode="numeric" maxLength={12} value={form.utr} onChange={(e) => setForm({ ...form, utr: e.target.value.replace(/\D/g, "") })} className="h-11 font-mono" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="sim-amount">Amount (₹)</Label>
-              <Input id="sim-amount" type="number" inputMode="decimal" step="0.01" value={form.amountRupees} onChange={(e) => setForm({ ...form, amountRupees: e.target.value })} className="h-11" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sim-last4">A/c last 4 (optional)</Label>
-              <Input id="sim-last4" inputMode="numeric" maxLength={4} value={form.accountLast4} onChange={(e) => setForm({ ...form, accountLast4: e.target.value.replace(/\D/g, "") })} className="h-11" />
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="sim-amount">Amount (₹)</Label>
+            <Input id="sim-amount" type="number" inputMode="decimal" step="0.01" value={form.amountRupees} onChange={(e) => setForm({ ...form, amountRupees: e.target.value })} className="h-11" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="sim-provider">Provider</Label>

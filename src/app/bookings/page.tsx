@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { listUserBookings } from "@/server/bookings/service";
 
-export const metadata: Metadata = { title: "My bookings · Jeev" };
+export const metadata: Metadata = { title: "My bookings · Plugo" };
 
 async function MyBookings() {
   const user = await requirePageRole("USER");
@@ -39,7 +39,7 @@ async function MyBookings() {
             <span className="min-w-0">
               <span className="block truncate font-semibold">{b.listingTitle}</span>
               <span className="block text-sm text-muted-foreground">
-                {formatSlotRange(b.startAt, b.endAt)} · {formatINR(b.amountPaise)}
+                {formatSlotRange(b.startAt, b.endAt)} · {b.spot} · {formatINR(b.amountPaise)}
               </span>
             </span>
             <StatusChip status={b.status} />

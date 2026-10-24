@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, Minus, Pencil, Plus } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -14,7 +14,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError } from "@/lib/api";
-import { CONNECTOR_LABEL, CONNECTOR_TYPES, WEEKDAYS, type ConnectorName } from "@/lib/constants";
+import {
+  CONNECTOR_LABEL,
+  CONNECTOR_TYPES,
+  formatWatts,
+  MAX_PRICE_PAISE,
+  MAX_SOCKETS,
+  MIN_PRICE_PAISE,
+  PHOTO_KIND_LABEL,
+  PHOTO_KINDS,
+  WEEKDAYS,
+  type ConnectorName,
+} from "@/lib/constants";
+import { formatAddress, formatCoords } from "@/lib/geo";
 import { formatINR } from "@/lib/money";
 import { listingDetailsSchema, listingHoursSchema, listingLocationSchema } from "@/lib/schemas";
 import { minuteToLabel } from "@/lib/time";
@@ -27,13 +39,17 @@ const STEPS = ["Details", "Location", "Hours & price", "Photos", "Review"] as co
 export type ListingDraft = {
   title: string;
   description: string;
+  carSockets: number;
+  scooterPoints: number;
   connectorTypes: ConnectorName[];
-  powerKw: string;
+  powerWatts: string;
   lat: number;
   lng: number;
+  buildingName: string;
   addressLine: string;
   landmark: string;
   city: string;
+  state: string;
   pincode: string;
   accessInstructions: string;
   openMinute: number;
@@ -53,31 +69,39 @@ function toDraft(l: ProviderListingDto | undefined, center: Props["defaultCenter
     return {
       title: "",
       description: "",
+      carSockets: 1,
+      scooterPoints: 0,
       connectorTypes: [],
-      powerKw: "7.4",
+      powerWatts: "7400",
       lat: center.lat,
       lng: center.lng,
+      buildingName: "",
       addressLine: "",
       landmark: "",
       city,
+      state: "",
       pincode: "",
       accessInstructions: "",
       openMinute: 8 * 60,
       closeMinute: 20 * 60,
       openDays: [1, 2, 3, 4, 5, 6, 7],
-      priceRupees: "100",
+      priceRupees: "5",
     };
   }
   return {
     title: l.title,
     description: l.description,
+    carSockets: l.carSockets,
+    scooterPoints: l.scooterPoints,
     connectorTypes: l.connectorTypes,
-    powerKw: String(l.powerWatts / 1000),
+    powerWatts: String(l.powerWatts),
     lat: l.lat,
     lng: l.lng,
+    buildingName: l.buildingName,
     addressLine: l.addressLine,
     landmark: l.landmark ?? "",
     city: l.city,
+    state: l.state,
     pincode: l.pincode,
     accessInstructions: l.accessInstructions,
     openMinute: l.openMinute,
@@ -87,30 +111,41 @@ function toDraft(l: ProviderListingDto | undefined, center: Props["defaultCenter
   };
 }
 
+const toNumber = (s: string) => (s.trim() === "" ? Number.NaN : Number(s));
+
 function toPayload(d: ListingDraft) {
   return {
     title: d.title,
     description: d.description,
-    connectorTypes: d.connectorTypes,
-    powerWatts: Math.round(Number(d.powerKw) * 1000),
+    carSockets: d.carSockets,
+    scooterPoints: d.scooterPoints,
+    // Connectors describe car sockets; a scooter-only spot has none.
+    connectorTypes: d.carSockets > 0 ? d.connectorTypes : [],
+    powerWatts: toNumber(d.powerWatts),
     lat: d.lat,
     lng: d.lng,
+    buildingName: d.buildingName,
     addressLine: d.addressLine,
     // Send "" (not undefined) so clearing the landmark while editing really clears it.
     landmark: d.landmark,
     city: d.city,
+    state: d.state,
     pincode: d.pincode,
     accessInstructions: d.accessInstructions,
     openMinute: d.openMinute,
     closeMinute: d.closeMinute,
     openDays: [...d.openDays].sort((a, b) => a - b),
-    pricePerHourPaise: Math.round(Number(d.priceRupees) * 100),
+    pricePerHourPaise: Math.round(toNumber(d.priceRupees) * 100),
   };
 }
 
 const STEP_SCHEMAS = [listingDetailsSchema, listingLocationSchema, listingHoursSchema] as const;
 
-function stepError(step: number, d: ListingDraft): string | null {
+function stepError(step: number, d: ListingDraft, photos: PhotoDto[]): string | null {
+  if (step === 3) {
+    const missing = PHOTO_KINDS.filter((k) => !photos.some((p) => p.kind === k));
+    return missing.length ? `Add at least one ${missing.map((k) => PHOTO_KIND_LABEL[k].toLowerCase()).join(" and one ")} photo.` : null;
+  }
   const schema = STEP_SCHEMAS[step];
   if (!schema) return null;
   const result = schema.safeParse(toPayload(d));
@@ -134,6 +169,34 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
     >
       {children}
     </button>
+  );
+}
+
+function Counter({ id, label, hint, value, onChange }: { id: string; label: string; hint: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="space-y-2">
+      <Label id={id}>{label}</Label>
+      <div className="flex items-center gap-2" role="group" aria-labelledby={id}>
+        <Button type="button" variant="outline" size="icon" className="size-11" onClick={() => onChange(Math.max(0, value - 1))} disabled={value === 0} aria-label={`Fewer ${label.toLowerCase()}`}>
+          <Minus strokeWidth={1.75} />
+        </Button>
+        <span className="w-10 text-center font-heading text-xl font-semibold tabular-nums" aria-live="polite">
+          {value}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-11"
+          onClick={() => onChange(Math.min(MAX_SOCKETS, value + 1))}
+          disabled={value === MAX_SOCKETS}
+          aria-label={`More ${label.toLowerCase()}`}
+        >
+          <Plus strokeWidth={1.75} />
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
   );
 }
 
@@ -176,7 +239,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
   }
 
   async function next() {
-    const problem = stepError(step, draft);
+    const problem = stepError(step, draft, photos);
     if (problem) {
       setError(problem);
       return;
@@ -192,19 +255,26 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
 
   async function finish() {
     if (!listingId) return;
+    const problem = stepError(3, draft, photos);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setBusy(true);
     try {
       if (!isEdit) await api(`/api/provider/listings/${listingId}`, { method: "PATCH", body: { isActive: true } });
       toast.success(isEdit ? "Listing updated." : "Your listing is live!");
+      // The listings page is rendered per request, so a plain navigation already shows the new listing.
       router.push("/provider/listings");
-      router.refresh();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't publish. Please try again.");
       setBusy(false);
     }
   }
 
-  const price = Math.round(Number(draft.priceRupees) * 100) || 0;
+  const price = Math.round(toNumber(draft.priceRupees) * 100) || 0;
+  const priceOk = price >= MIN_PRICE_PAISE && price <= MAX_PRICE_PAISE;
+  const watts = toNumber(draft.powerWatts);
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -241,28 +311,59 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                     />
                     <p className="text-right text-xs text-subtle">{draft.description.length}/600</p>
                   </div>
-                  <fieldset className="space-y-2">
-                    <legend className="text-sm font-medium">Connector types</legend>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {CONNECTOR_TYPES.map((c) => (
-                        <Chip
-                          key={c}
-                          selected={draft.connectorTypes.includes(c)}
-                          onClick={() =>
-                            update({
-                              connectorTypes: draft.connectorTypes.includes(c) ? draft.connectorTypes.filter((x) => x !== c) : [...draft.connectorTypes, c],
-                            })
-                          }
-                        >
-                          {CONNECTOR_LABEL[c]}
-                        </Chip>
-                      ))}
-                    </div>
-                  </fieldset>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Counter
+                      id="carSockets"
+                      label="Car sockets"
+                      hint="How many cars can charge at the same time."
+                      value={draft.carSockets}
+                      onChange={(carSockets) => update({ carSockets })}
+                    />
+                    <Counter
+                      id="scooterPoints"
+                      label="Scooter charging points"
+                      hint="Plug points for two-wheelers and scooters."
+                      value={draft.scooterPoints}
+                      onChange={(scooterPoints) => update({ scooterPoints })}
+                    />
+                  </div>
+                  {draft.carSockets > 0 && (
+                    <fieldset className="space-y-2">
+                      <legend className="text-sm font-medium">Car connector types</legend>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {CONNECTOR_TYPES.map((c) => (
+                          <Chip
+                            key={c}
+                            selected={draft.connectorTypes.includes(c)}
+                            onClick={() =>
+                              update({
+                                connectorTypes: draft.connectorTypes.includes(c) ? draft.connectorTypes.filter((x) => x !== c) : [...draft.connectorTypes, c],
+                              })
+                            }
+                          >
+                            {CONNECTOR_LABEL[c]}
+                          </Chip>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
                   <div className="space-y-2">
-                    <Label htmlFor="powerKw">Charging power (kW)</Label>
-                    <Input id="powerKw" type="number" inputMode="decimal" min={1} max={350} step={0.1} value={draft.powerKw} onChange={(e) => update({ powerKw: e.target.value })} className="h-11 w-40" />
-                    <p className="text-xs text-muted-foreground">A 15A home socket is about 3.3 kW; a Type 2 wallbox is usually 7.4 kW.</p>
+                    <Label htmlFor="powerWatts">Total electricity capacity (watts)</Label>
+                    <Input
+                      id="powerWatts"
+                      type="number"
+                      inputMode="numeric"
+                      min={500}
+                      max={350000}
+                      step={100}
+                      value={draft.powerWatts}
+                      onChange={(e) => update({ powerWatts: e.target.value })}
+                      className="h-11 w-48"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {Number.isFinite(watts) && watts > 0 ? `${formatWatts(watts)} in total. ` : ""}A 15A home socket is about 3,300 W; a Type 2 wallbox is usually 7,400 W; a scooter charger
+                      draws 500–1,000 W.
+                    </p>
                   </div>
                 </div>
               )}
@@ -309,11 +410,21 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                   </fieldset>
                   <div className="space-y-2">
                     <Label htmlFor="price">Price per hour (₹)</Label>
-                    <Input id="price" type="number" inputMode="numeric" min={10} max={1000} step={1} value={draft.priceRupees} onChange={(e) => update({ priceRupees: e.target.value })} className="h-11 w-40" />
+                    <Input
+                      id="price"
+                      type="number"
+                      inputMode="decimal"
+                      min={MIN_PRICE_PAISE / 100}
+                      max={MAX_PRICE_PAISE / 100}
+                      step={0.5}
+                      value={draft.priceRupees}
+                      onChange={(e) => update({ priceRupees: e.target.value })}
+                      className="h-11 w-40"
+                    />
                     <p className="text-xs text-muted-foreground">
-                      {price >= 1000
-                        ? `A 30-minute booking costs ${formatINR(computeAmountPaise(price, 30))}; 90 minutes costs ${formatINR(computeAmountPaise(price, 90))}. Jeev takes no commission.`
-                        : "Between ₹10 and ₹1,000 per hour. Jeev takes no commission."}
+                      {priceOk
+                        ? `A 30-minute booking costs ${formatINR(computeAmountPaise(price, 30))}; 2 hours costs ${formatINR(computeAmountPaise(price, 120))}. Plugo takes no commission.`
+                        : "Between ₹3 and ₹10 per hour, the same for every socket. Plugo takes no commission."}
                     </p>
                   </div>
                 </div>
@@ -329,15 +440,18 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                       title: "Details",
                       rows: [
                         ["Title", draft.title],
-                        ["Connectors", draft.connectorTypes.map((c) => CONNECTOR_LABEL[c]).join(", ")],
-                        ["Power", `${draft.powerKw} kW`],
+                        ["Car sockets", String(draft.carSockets)],
+                        ["Scooter points", String(draft.scooterPoints)],
+                        ...(draft.carSockets > 0 ? [["Connectors", draft.connectorTypes.map((c) => CONNECTOR_LABEL[c]).join(", ")]] : []),
+                        ["Capacity", Number.isFinite(watts) ? formatWatts(watts) : "—"],
                       ],
                     },
                     {
                       step: 1,
                       title: "Location",
                       rows: [
-                        ["Address", [draft.addressLine, draft.landmark, `${draft.city} ${draft.pincode}`].filter(Boolean).join(", ")],
+                        ["Address", formatAddress(draft)],
+                        ["Coordinates", formatCoords(draft.lat, draft.lng)],
                         ["Access", draft.accessInstructions || "—"],
                       ],
                     },
@@ -360,7 +474,7 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                       </div>
                       <dl className="mt-2 grid gap-1.5">
                         {section.rows.map(([k, v]) => (
-                          <div key={k} className="grid grid-cols-[96px_1fr] gap-2">
+                          <div key={k} className="grid grid-cols-[104px_1fr] gap-2">
                             <dt className="text-muted-foreground">{k}</dt>
                             <dd className="break-words">{v}</dd>
                           </div>
@@ -375,16 +489,24 @@ export function ListingWizard({ listing, defaultCenter, defaultCity }: Props) {
                         <Pencil strokeWidth={1.75} /> Edit
                       </Button>
                     </div>
-                    {photos.length === 0 ? (
-                      <p className="mt-2 text-muted-foreground">No photos yet. Listings with photos get more bookings.</p>
-                    ) : (
-                      <div className="mt-3 flex gap-2">
-                        {photos.map((p) => (
-                          // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                          <img key={p.id} src={p.url} alt={p.altText} className="size-20 rounded-lg object-cover" />
-                        ))}
-                      </div>
-                    )}
+                    {PHOTO_KINDS.map((kind) => {
+                      const ofKind = photos.filter((p) => p.kind === kind);
+                      return (
+                        <div key={kind} className="mt-3">
+                          <p className="text-muted-foreground">{PHOTO_KIND_LABEL[kind]}</p>
+                          {ofKind.length === 0 ? (
+                            <p className="mt-1 text-error">None yet. At least one is required.</p>
+                          ) : (
+                            <div className="mt-2 flex gap-2">
+                              {ofKind.map((p) => (
+                                // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
+                                <img key={p.id} src={p.url} alt={p.altText} className="size-20 rounded-lg object-cover" />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </section>
                 </div>
               )}

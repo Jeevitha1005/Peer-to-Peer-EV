@@ -20,7 +20,7 @@ export function DevNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/75 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
-        <Link href="/" aria-label="Jeev home" className="flex h-11 shrink-0 items-center">
+        <Link href="/" aria-label="Plugo home" className="flex h-11 shrink-0 items-center">
           <Logo />
         </Link>
         <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [mask-image:linear-gradient(90deg,black_80%,transparent)] sm:[mask-image:none]">

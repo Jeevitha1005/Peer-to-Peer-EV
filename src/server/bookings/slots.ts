@@ -6,7 +6,9 @@ import type { ErrorCode } from "@/server/errors";
 export type SlotConfig = { stepMin: number; leadMin: number; horizonDays: number; maxDurationMin: number };
 export type OpeningHours = { openMinute: number; closeMinute: number; openDays: number[] };
 export type BusyRange = { startAt: Date; endAt: Date };
-export type Slot = { startAt: string; label: string; maxDurationMinutes: number };
+/** One entry per socket of the chosen vehicle type: that socket's active bookings. */
+export type SocketBusy = BusyRange[][];
+export type Slot = { startAt: string; label: string; maxDurationMinutes: number; freeSockets: number };
 export type BookingDay = { date: string; label: string; open: boolean };
 
 const overlaps = (b: BusyRange, start: number, end: number) => b.startAt.getTime() < end && b.endAt.getTime() > start;
@@ -23,10 +25,14 @@ export function maxDurationFrom(start: DateTime, close: DateTime, busy: BusyRang
   return minutes;
 }
 
-export function generateSlots(input: { date: string; hours: OpeningHours; busy: BusyRange[]; now: Date; config: SlotConfig }): Slot[] {
-  const { hours, busy, config } = input;
+/**
+ * A start is offered while at least one socket is free at that moment; booked sockets are hidden.
+ * maxDurationMinutes is the longest run any single free socket allows.
+ */
+export function generateSlots(input: { date: string; hours: OpeningHours; sockets: SocketBusy; now: Date; config: SlotConfig }): Slot[] {
+  const { hours, sockets, config } = input;
   const day = DateTime.fromISO(input.date, { zone: IST }).startOf("day");
-  if (!day.isValid || !hours.openDays.includes(day.weekday)) return [];
+  if (!day.isValid || !hours.openDays.includes(day.weekday) || sockets.length === 0) return [];
 
   const now = DateTime.fromJSDate(input.now);
   const earliest = now.plus({ minutes: config.leadMin });
@@ -38,12 +44,19 @@ export function generateSlots(input: { date: string; hours: OpeningHours; busy: 
     const start = day.plus({ minutes: m });
     if (start < earliest || start > latest) continue;
     const t = start.toMillis();
-    if (busy.some((b) => t >= b.startAt.getTime() && t < b.endAt.getTime())) continue;
-    const maxDurationMinutes = maxDurationFrom(start, close, busy, config);
+    const free = sockets.filter((busy) => !busy.some((b) => t >= b.startAt.getTime() && t < b.endAt.getTime()));
+    const maxDurationMinutes = Math.max(0, ...free.map((busy) => maxDurationFrom(start, close, busy, config)));
     if (maxDurationMinutes === 0) continue;
-    slots.push({ startAt: start.toUTC().toISO() ?? "", label: start.toFormat("HH:mm"), maxDurationMinutes });
+    slots.push({ startAt: start.toUTC().toISO() ?? "", label: start.toFormat("HH:mm"), maxDurationMinutes, freeSockets: free.length });
   }
   return slots;
+}
+
+/** Socket numbers (1-based) with nothing booked in [startAt, endAt). The DB exclusion constraint is still the final guard. */
+export function freeSocketNumbers(sockets: SocketBusy, startAt: Date, endAt: Date): number[] {
+  const start = startAt.getTime();
+  const end = endAt.getTime();
+  return sockets.flatMap((busy, i) => (busy.some((b) => overlaps(b, start, end)) ? [] : [i + 1]));
 }
 
 /** The date tabs: today (IST) and the following days up to the booking horizon. */

@@ -10,7 +10,7 @@ import { formatINR } from "@/lib/money";
 /** Developer simulator: a SIMULATED credit alert that goes through the real matcher. */
 export async function simulateAlert(
   developerId: string,
-  input: { utr: string; amountRupees: number; providerId: string; accountLast4?: string },
+  input: { utr: string; amountRupees: number; providerId: string },
 ): Promise<{ alert: BankAlert; matchResult: MatchResult | null }> {
   if (!env.DEV_TOOLS_ENABLED) throw new AppError("DEV_TOOLS_DISABLED", "Developer tools are turned off (DEV_TOOLS_ENABLED=false).");
   const provider = await db.user.findFirst({ where: { id: input.providerId, role: "PROVIDER" }, select: { email: true } });
@@ -20,20 +20,19 @@ export async function simulateAlert(
   const alert = await db.bankAlert.create({
     data: {
       source: "SIMULATED",
-      messageId: `simulated-${randomUUID()}@jeev.local`,
-      fromAddress: "simulated@jeev.local",
+      messageId: `simulated-${randomUUID()}@plugo.local`,
+      fromAddress: "simulated@plugo.local",
       subject: "Simulated UPI credit alert",
       receivedAt: new Date(),
       dmarcPass: true,
-      fromDomain: "jeev.local",
+      fromDomain: "plugo.local",
       forwardedFor: provider.email,
       trust: "SIMULATED",
       isCredit: true,
       amountPaise,
       utrCandidates: [input.utr],
-      accountLast4: input.accountLast4 || null,
       parseStatus: "PARSED",
-      textExcerpt: `SIMULATED: ${formatINR(amountPaise)} credited to a/c XX${input.accountLast4 || "----"} for ${provider.email}. UPI Ref No ${input.utr}.`,
+      textExcerpt: `SIMULATED: ${formatINR(amountPaise)} credited for ${provider.email}. UPI Ref No ${input.utr}.`,
       createdBy: developerId,
     },
   });

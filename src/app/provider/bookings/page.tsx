@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProviderBookings } from "@/components/provider/provider-bookings";
 
-export const metadata: Metadata = { title: "Bookings · Jeev" };
+export const metadata: Metadata = { title: "Bookings · Plugo" };
 
 export default function ProviderBookingsPage() {
   return (

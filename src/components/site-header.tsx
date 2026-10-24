@@ -40,7 +40,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/75 backdrop-blur-xl">
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" aria-label="Jeev home" className="flex h-11 shrink-0 items-center">
+        <Link href="/" aria-label="Plugo home" className="flex h-11 shrink-0 items-center">
           <Logo />
         </Link>
         <div className="flex items-center gap-2">

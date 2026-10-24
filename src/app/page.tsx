@@ -55,7 +55,7 @@ export default function Home() {
                 <span className="bg-brand-gradient bg-clip-text text-transparent">Pay them directly.</span>
               </h1>
               <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-                Jeev helps EV drivers book chargers and parking spots shared by people nearby, by the half hour. You pay the owner&apos;s UPI ID directly, with no middleman and no commission.
+                Plugo helps EV drivers (scooters and cars) book chargers shared by people nearby or in the city you are travelling to, by the half hour. You pay the owner&apos;s UPI ID directly, with no middleman and no commission.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/search" className={cn(buttonVariants(), "bg-brand-gradient shadow-lg shadow-primary/25 hover:opacity-95", cta)}>
@@ -75,10 +75,10 @@ export default function Home() {
                   <div>
                     <p className="font-heading text-lg font-semibold">Green Villa Home Charger</p>
                     <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
-                      <MapPin className="size-3.5" strokeWidth={1.75} /> 1.2 km away · Type 2 · 7.4 kW
+                      <MapPin className="size-3.5" strokeWidth={1.75} /> 1.2 km away · Car &amp; scooter · 7,400 W
                     </p>
                   </div>
-                  <span className="rounded-full bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground">₹120/h</span>
+                  <span className="rounded-full bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground">₹6/h</span>
                 </div>
                 <p className="mt-5 text-xs font-medium tracking-wide text-subtle uppercase">Today</p>
                 <div className="mt-2 grid grid-cols-4 gap-2 text-sm">
@@ -96,7 +96,7 @@ export default function Home() {
                   ))}
                 </div>
                 <div className="bg-brand-gradient mt-5 flex h-11 items-center justify-center rounded-lg font-medium text-primary-foreground">
-                  Book for ₹180
+                  Book for ₹9
                 </div>
               </div>
               <div className="absolute -bottom-5 -left-4 flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm shadow-lg sm:-left-8">
@@ -145,7 +145,7 @@ export default function Home() {
             <div className="max-w-xl">
               <h2 className="text-3xl font-semibold">Have a charger or a parking spot?</h2>
               <p className="mt-3 text-primary-foreground/85">
-                List it for free in a few minutes. Drivers pay straight to your UPI ID, and you can confirm each payment with one click or let Jeev check your bank emails.
+                List it for free in a few minutes. Drivers pay straight to your UPI ID, and you can confirm each payment with one click or let Plugo check your bank emails.
               </p>
             </div>
             <Link
@@ -162,7 +162,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-10 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           {/* Hidden Developer trigger: 5 taps within 3 s. */}
           <FooterLogo />
-          <p>Jeev · A college mini project. Pay providers directly by UPI.</p>
+          <p>Plugo · A college mini project. Pay providers directly by UPI.</p>
         </div>
       </footer>
     </div>

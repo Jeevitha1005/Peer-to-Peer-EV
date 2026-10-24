@@ -1,8 +1,10 @@
 "use client";
 
-import { Mail, MapPin, Navigation } from "lucide-react";
+import { Copy, Mail, MapPin, Navigation } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
+import { toast } from "sonner";
+import { directionsUrl, formatAddress, formatCoords } from "@/lib/geo";
 import type { BookingViewDto } from "@/server/bookings/service";
 
 type Props = { booking: BookingViewDto; celebrate: boolean };
@@ -11,6 +13,16 @@ type Props = { booking: BookingViewDto; celebrate: boolean };
 export function ConfirmedPanel({ booking, celebrate }: Props) {
   const reduceMotion = useReducedMotion();
   const loc = booking.location;
+
+  async function copyCoords() {
+    if (!loc) return;
+    try {
+      await navigator.clipboard.writeText(formatCoords(loc.lat, loc.lng));
+      toast.success("Coordinates copied.");
+    } catch {
+      toast.error("Couldn't copy. Select the coordinates and copy them by hand.");
+    }
+  }
 
   useEffect(() => {
     if (!celebrate || reduceMotion) return;
@@ -63,18 +75,26 @@ export function ConfirmedPanel({ booking, celebrate }: Props) {
           <h3 className="flex items-center gap-2 font-semibold">
             <MapPin className="size-4 text-primary" strokeWidth={1.75} /> Where to go
           </h3>
-          <p className="mt-2 text-sm">{[loc.addressLine, loc.landmark, `${loc.city} ${loc.pincode}`].filter(Boolean).join(", ")}</p>
-          {loc.accessInstructions && <p className="mt-3 text-sm whitespace-pre-line text-muted-foreground">{loc.accessInstructions}</p>}
+          <p className="mt-1 text-sm text-muted-foreground">Your spot: {booking.spot}</p>
+          <p className="mt-2 text-sm font-medium">{formatAddress(loc)}</p>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Coordinates</span>
+            <span className="font-mono">{formatCoords(loc.lat, loc.lng)}</span>
+            <button type="button" onClick={copyCoords} className="inline-flex h-11 items-center gap-1 rounded-lg px-2 text-primary" aria-label="Copy coordinates">
+              <Copy className="size-4" strokeWidth={1.75} /> Copy
+            </button>
+          </p>
+          {loc.accessInstructions && <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">{loc.accessInstructions}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <a
-              href={`https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lng}#map=17/${loc.lat}/${loc.lng}`}
+              href={directionsUrl(loc.lat, loc.lng)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
             >
-              <Navigation className="size-4" strokeWidth={1.75} /> Open in map
+              <Navigation className="size-4" strokeWidth={1.75} /> Get directions
             </a>
-            <a href={`mailto:${loc.providerEmail}?subject=${encodeURIComponent(`Jeev booking ${booking.reference}`)}`} className="inline-flex h-11 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium">
+            <a href={`mailto:${loc.providerEmail}?subject=${encodeURIComponent(`Plugo booking ${booking.reference}`)}`} className="inline-flex h-11 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium">
               <Mail className="size-4" strokeWidth={1.75} /> Email the provider
             </a>
           </div>

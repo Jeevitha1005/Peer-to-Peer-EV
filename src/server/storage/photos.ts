@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { MAX_PHOTO_BYTES, PHOTO_TYPES } from "@/lib/constants";
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
+import { log } from "@/server/log";
 
 let client: SupabaseClient | null = null;
 
@@ -24,14 +25,17 @@ function sniff(bytes: Buffer): (typeof PHOTO_TYPES)[number] | null {
 }
 
 export async function uploadListingPhoto(listingId: string, file: File): Promise<string> {
-  if (file.size > MAX_PHOTO_BYTES) throw new AppError("VALIDATION_ERROR", "That photo is over 2 MB. Pick a smaller one.");
+  if (file.size > MAX_PHOTO_BYTES) throw new AppError("VALIDATION_ERROR", "That photo is over 5 MB. Pick a smaller one.");
   const bytes = Buffer.from(await file.arrayBuffer());
   const type = sniff(bytes);
   if (!type) throw new AppError("VALIDATION_ERROR", "Photos must be JPEG, PNG or WebP images.");
 
   const path = `${listingId}/${randomUUID()}.${EXT[type]}`;
   const { error } = await storage().upload(path, bytes, { contentType: type, upsert: false });
-  if (error) throw new Error(`storage upload failed: ${error.message}`);
+  if (error) {
+    log.error("storage.upload_failed", { listingId, error: error.message });
+    throw new AppError("INTERNAL", "We couldn't save that photo just now. Please try again in a moment.");
+  }
   return path;
 }
 

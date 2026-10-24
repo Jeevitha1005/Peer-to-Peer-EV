@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { getDevStatus } from "@/server/dev/console";
 
-export const metadata: Metadata = { title: "Developer console · Jeev" };
+export const metadata: Metadata = { title: "Developer console · Plugo" };
 
 function Dot({ tone }: { tone: "good" | "warn" | "bad" }) {
   return <span aria-hidden className={cn("inline-block size-2.5 rounded-full", tone === "good" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-error")} />;

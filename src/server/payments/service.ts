@@ -152,7 +152,7 @@ export async function getActionTokenInfo(token: string): Promise<ActionTokenInfo
 
 export async function redeemActionToken(token: string): Promise<{ ok: true; bookingReference: string; result: "CONFIRMED" | "PAYMENT_REJECTED" }> {
   const t = await loadToken(token);
-  const invalid = () => new AppError("TOKEN_INVALID", "This link is no longer valid. Open your Jeev dashboard instead.");
+  const invalid = () => new AppError("TOKEN_INVALID", "This link is no longer valid. Open your Plugo dashboard instead.");
   if (!t || t.usedAt || t.expiresAt.getTime() < Date.now()) throw invalid();
 
   const result = t.purpose === "CONFIRM_PAYMENT" ? "CONFIRMED" : "PAYMENT_REJECTED";

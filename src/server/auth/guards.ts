@@ -34,7 +34,6 @@ export function publicUser(user: User) {
     upiVpa: user.upiVpa,
     upiPayeeName: user.upiPayeeName,
     city: user.city,
-    accountLast4: user.accountLast4,
   };
 }
 

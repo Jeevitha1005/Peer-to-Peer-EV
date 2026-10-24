@@ -8,7 +8,6 @@ const bodySchema = z.object({
   utr: z.string().regex(/^\d{12}$/, "The UTR must be 12 digits."),
   amountRupees: z.number().positive().max(5000),
   providerId: idSchema,
-  accountLast4: z.string().regex(/^\d{4}$/, "Last 4 must be 4 digits.").optional().or(z.literal("").transform(() => undefined)),
 });
 
 export const POST = handle(async (req) => {

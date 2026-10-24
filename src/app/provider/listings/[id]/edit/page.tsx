@@ -7,7 +7,7 @@ import { requirePageRole } from "@/server/auth/guards";
 import { env } from "@/server/env";
 import { getOwnedListing } from "@/server/listings/service";
 
-export const metadata: Metadata = { title: "Edit listing · Jeev" };
+export const metadata: Metadata = { title: "Edit listing · Plugo" };
 
 async function EditListing({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePageRole("PROVIDER");

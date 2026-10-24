@@ -7,7 +7,7 @@ import { inboxKey, sameInbox } from "@/server/bank-alerts/trust";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "Auto-verify · Jeev" };
+export const metadata: Metadata = { title: "Auto-verify · Plugo" };
 
 async function AutoVerify() {
   const user = await requirePageRole("PROVIDER");
@@ -93,7 +93,7 @@ export default function AutoVerifyPage() {
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
       <h1 className="text-3xl font-semibold">Auto-verify payments</h1>
-      <p className="mt-1.5 text-muted-foreground">Let Jeev confirm bookings from your bank&apos;s credit alert emails.</p>
+      <p className="mt-1.5 text-muted-foreground">Let Plugo confirm bookings from your bank&apos;s credit alert emails.</p>
       <Suspense fallback={<div className="mt-6 h-64 animate-shimmer rounded-xl bg-muted" aria-busy="true" />}>
         <AutoVerify />
       </Suspense>

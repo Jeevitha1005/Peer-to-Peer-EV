@@ -31,7 +31,7 @@ const schema = z.object({
     .string()
     .transform((v) => v.replace(/\s+/g, ""))
     .pipe(z.string().regex(/^[a-z]{16}$/i, "must be the 16-letter app password")),
-  MAIL_FROM_NAME: z.string().min(1).default("Jeev EV"),
+  MAIL_FROM_NAME: z.string().min(1).default("Plugo EV"),
 
   // Auto-verify from bank emails
   BANK_ALERT_AUTOVERIFY: bool.default(true),

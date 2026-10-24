@@ -7,7 +7,7 @@ export function Logo({ className }: { className?: string }) {
       <span className="bg-brand-gradient grid size-8 place-items-center rounded-lg text-primary-foreground shadow-sm">
         <Zap className="size-4.5" strokeWidth={1.75} fill="currentColor" />
       </span>
-      Jeev
+      Plugo
     </span>
   );
 }

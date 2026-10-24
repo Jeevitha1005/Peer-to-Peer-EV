@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { DevTablePage } from "@/components/dev/dev-table";
 import { DEV_TABLES, type DevTable } from "@/server/dev/console";
 
-export const metadata: Metadata = { title: "Tables · Jeev dev" };
+export const metadata: Metadata = { title: "Tables · Plugo dev" };
 
 type Params = { params: Promise<{ table: string }> };
 

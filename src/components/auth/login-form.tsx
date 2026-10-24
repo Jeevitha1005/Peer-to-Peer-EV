@@ -75,7 +75,7 @@ export function LoginForm() {
   return (
     <>
       {/* Tapping the logo 5 times within 3 s reveals the hidden Developer tab. */}
-      <button type="button" onClick={onLogoTap} aria-label="Jeev" className="mx-auto mb-6 flex h-11 items-center justify-center select-none">
+      <button type="button" onClick={onLogoTap} aria-label="Plugo" className="mx-auto mb-6 flex h-11 items-center justify-center select-none">
         <Logo />
       </button>
 

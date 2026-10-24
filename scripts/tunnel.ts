@@ -35,7 +35,7 @@ async function announce(url: string) {
   publicUrl = url;
   await publish(url);
   heartbeat = setInterval(() => void publish(url).catch((err: unknown) => log.warn("tunnel.heartbeat_failed", { error: String(err) })), HEARTBEAT_MS);
-  console.log(`\n  Jeev is public at ${url}\n  Emails now link here. Scan to open on a phone:\n`);
+  console.log(`\n  Plugo is public at ${url}\n  Emails now link here. Scan to open on a phone:\n`);
   qrcode.generate(url, { small: true });
   log.info("tunnel.ready", { url });
 }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmedPanel } from "@/components/booking/confirmed-panel";
 import { PayPanel } from "@/components/booking/pay-panel";
+import { ReviewForm } from "@/components/booking/review-form";
 import { StatusChip } from "@/components/booking/status-chip";
 import { VerifyingPanel } from "@/components/booking/verifying-panel";
 import { PaymentActions, ProviderCancel } from "@/components/provider/payment-actions";
@@ -78,7 +79,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
           </Link>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatSlotRange(booking.startAt, booking.endAt)} · {formatDuration(booking.durationMinutes)} · {formatINR(booking.amountPaise)}
+          {formatSlotRange(booking.startAt, booking.endAt)} · {formatDuration(booking.durationMinutes)} · {formatINR(booking.amountPaise)} · {booking.spot}
         </p>
 
         <div className="mt-6">
@@ -109,6 +110,17 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
           )}
 
           {(booking.status === "CONFIRMED" || booking.status === "COMPLETED") && <ConfirmedPanel booking={booking} celebrate={celebrate} />}
+          {booking.canReview && (
+            <div className="mt-6">
+              <ReviewForm bookingId={booking.id} onDone={apply} />
+            </div>
+          )}
+          {booking.review && (
+            <p className="mt-6 rounded-lg bg-muted p-4 text-sm">
+              {isUser ? "You rated this booking" : "The driver rated this booking"} {booking.review.rating}/5
+              {booking.review.comment ? `: “${booking.review.comment}”` : "."}
+            </p>
+          )}
 
           {ENDED_COPY[booking.status] && (
             <div className="rounded-lg bg-muted p-4 text-sm">
@@ -143,7 +155,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
               <span className="absolute top-1.5 -left-[25px] size-2.5 rounded-full bg-primary ring-4 ring-card" />
               <p className="text-sm font-medium">{BOOKING_STATUS[e.toStatus].label}</p>
               <p className="text-xs text-muted-foreground">
-                {formatDateTime(e.createdAt)} · {e.actorType === "SYSTEM" ? "Jeev" : e.actorType === "USER" ? "Driver" : "Provider"}
+                {formatDateTime(e.createdAt)} · {e.actorType === "SYSTEM" ? "Plugo" : e.actorType === "USER" ? "Driver" : "Provider"}
                 {e.reason ? ` · ${e.reason}` : ""}
               </p>
             </li>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EmailTemplate } from "@/generated/prisma/client";
+import { directionsUrl, formatAddress, formatCoords } from "@/lib/geo";
 import { formatINR } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
 
@@ -15,6 +16,7 @@ export const emailParamSchemas = {
     payeeVpa: z.string(),
     payeeName: z.string(),
     paymentWindowMin: z.number().int(),
+    spot: z.string().optional(),
   }),
   PAYMENT_CLAIMED_PROVIDER: z.object({
     ...slot,
@@ -27,9 +29,12 @@ export const emailParamSchemas = {
   BOOKING_CONFIRMED_USER: z.object({
     ...slot,
     bookingId: z.string(),
+    spot: z.string().optional(),
+    buildingName: z.string().nullish(),
     addressLine: z.string(),
     landmark: z.string().nullish(),
     city: z.string(),
+    state: z.string().nullish(),
     pincode: z.string(),
     lat: z.number(),
     lng: z.number(),
@@ -95,16 +100,16 @@ function layout(title: string, blocks: Block[]): { html: string; text: string } 
       text.push(b.code, "");
     }
   }
-  text.push("— Jeev");
+  text.push("— Plugo");
   return {
     html: `<!doctype html><html><body style="margin:0;padding:24px 12px;background:#fafaf9;font-family:Inter,Segoe UI,Arial,sans-serif">
 <table role="presentation" style="max-width:520px;margin:0 auto;width:100%;border-collapse:collapse">
-<tr><td style="background:linear-gradient(135deg,#10b981,#059669);background-color:#10b981;padding:20px 28px;border-radius:20px 20px 0 0;color:#ffffff;font-size:20px;font-weight:700">⚡ Jeev</td></tr>
+<tr><td style="background:linear-gradient(135deg,#10b981,#059669);background-color:#10b981;padding:20px 28px;border-radius:20px 20px 0 0;color:#ffffff;font-size:20px;font-weight:700">⚡ Plugo</td></tr>
 <tr><td style="background:#ffffff;padding:28px;border-radius:0 0 20px 20px;border:1px solid #e2e8f0;border-top:0">
 <h1 style="margin:0 0 16px;font-size:20px;color:#0f172a">${esc(title)}</h1>
 ${html.join("\n")}
 </td></tr>
-<tr><td style="padding:16px 8px;text-align:center;color:#94a3b8;font-size:12px">Jeev · EV charging spots shared by people near you</td></tr>
+<tr><td style="padding:16px 8px;text-align:center;color:#94a3b8;font-size:12px">Plugo · EV charging spots shared by people near you</td></tr>
 </table></body></html>`,
     text: text.join("\n"),
   };
@@ -122,7 +127,7 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
   switch (template) {
     case "LOGIN_OTP": {
       const p = emailParamSchemas.LOGIN_OTP.parse(rawParams);
-      return withSubject(`${p.code} is your Jeev login code`, "Your login code", [
+      return withSubject(`${p.code} is your Plugo login code`, "Your login code", [
         { p: "Enter this code to log in. It's valid for 10 minutes." },
         { code: p.code },
         { p: "If you didn't ask for this, you can ignore this email." },
@@ -136,8 +141,10 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
           rows: [
             ["Reference", p.reference],
             ["Charger", p.listingTitle],
+            ...(p.spot ? [["Spot", p.spot] as [string, string]] : []),
             ["When", formatSlotRange(p.startAt, p.endAt)],
             ["Pay to UPI ID", p.payeeVpa],
+            ["UPI name", p.payeeName],
             ["Amount", formatINR(p.amountPaise)],
           ],
         },
@@ -164,20 +171,21 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
     }
     case "BOOKING_CONFIRMED_USER": {
       const p = emailParamSchemas.BOOKING_CONFIRMED_USER.parse(rawParams);
-      const address = [p.addressLine, p.landmark, `${p.city} ${p.pincode}`].filter(Boolean).join(", ");
       return withSubject(`Confirmed: ${p.listingTitle} · ${p.reference}`, "Your booking is confirmed", [
         { p: "Payment verified. Here's where to go." },
         {
           rows: [
             ["Reference", p.reference],
             ["Charger", p.listingTitle],
+            ...(p.spot ? [["Spot", p.spot] as [string, string]] : []),
             ["When", formatSlotRange(p.startAt, p.endAt)],
-            ["Address", address],
+            ["Address", formatAddress(p)],
+            ["Coordinates", formatCoords(p.lat, p.lng)],
             ["Provider email", p.providerEmail],
           ],
         },
         ...(p.accessInstructions ? [{ p: `Access instructions: ${p.accessInstructions}` }] : []),
-        { button: { label: "Open in map", href: `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=17/${p.lat}/${p.lng}` } },
+        { button: { label: "Get directions", href: directionsUrl(p.lat, p.lng) } },
         { button: { label: "View booking", href: `${baseUrl}/bookings/${p.bookingId}`, tone: "muted" } },
       ]);
     }
@@ -223,7 +231,7 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
     }
     case "DEV_TEST": {
       const p = emailParamSchemas.DEV_TEST.parse(rawParams);
-      return withSubject("Jeev test email", "Gmail sending works", [
+      return withSubject("Plugo test email", "Gmail sending works", [
         { p: "This test email went through the outbox and the worker, so the whole email path is working." },
         { rows: [["Requested by", p.requestedBy], ["Requested at", p.requestedAt]] },
         { button: { label: "Open the developer console", href: `${baseUrl}/dev` } },
@@ -231,7 +239,7 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
     }
     case "BOOKING_COMPLETED_USER": {
       const p = emailParamSchemas.BOOKING_COMPLETED_USER.parse(rawParams);
-      return withSubject(`Thanks for charging with Jeev · ${p.reference}`, "Thanks for charging with Jeev", [
+      return withSubject(`Thanks for charging with Plugo · ${p.reference}`, "Thanks for charging with Plugo", [
         { p: "Here's your receipt." },
         {
           rows: [

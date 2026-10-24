@@ -1,17 +1,19 @@
-import { ArrowLeft, CalendarDays, Clock, ImageOff, MapPin, Zap } from "lucide-react";
+import { ArrowLeft, Bike, CalendarDays, Car, Clock, ImageOff, MapPin, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookingPanel } from "@/components/booking/booking-panel";
+import { TrustPanel } from "@/components/booking/trust-panel";
 import { MapView } from "@/components/map";
 import { SiteHeader } from "@/components/site-header";
-import { CONNECTOR_LABEL, WEEKDAYS, type ConnectorName } from "@/lib/constants";
+import { CONNECTOR_LABEL, formatWatts, PHOTO_KIND_LABEL, WEEKDAYS, type ConnectorName } from "@/lib/constants";
 import { formatINRShort } from "@/lib/money";
 import { minuteToLabel } from "@/lib/time";
 import { getPublicListing } from "@/server/listings/search";
+import { getProviderTrust } from "@/server/listings/trust";
 
-export const metadata: Metadata = { title: "Charger · Jeev" };
+export const metadata: Metadata = { title: "Charger · Plugo" };
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,19 +21,23 @@ async function ListingDetail({ params }: Params) {
   const { id } = await params;
   const listing = await getPublicListing(id);
   if (!listing) notFound();
+  const trust = await getProviderTrust(listing);
 
-  const [cover, ...rest] = listing.photos;
   const days = WEEKDAYS.filter((w) => listing.openDays.includes(w.day)).map((w) => w.short);
+  const locality = [listing.city, [listing.state, listing.pincode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   return (
     <>
-      {cover ? (
-        <div className="mt-4 grid gap-2 overflow-hidden rounded-xl sm:grid-cols-[2fr_1fr] sm:grid-rows-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- Supabase public URL */}
-          <img src={cover.url} alt={cover.altText} className="aspect-[16/10] size-full object-cover sm:row-span-2" />
-          {rest.map((p) => (
-            // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-            <img key={p.id} src={p.url} alt={p.altText} className="hidden aspect-[16/10] size-full object-cover sm:block" />
+      {listing.photos.length > 0 ? (
+        <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          {listing.photos.map((p, i) => (
+            <figure key={p.id} className="relative w-[85%] shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:w-[calc(50%-4px)] lg:w-[calc(33.333%-6px)]">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Supabase public URL */}
+              <img src={p.url} alt={p.altText} className="aspect-[4/3] size-full object-cover" loading={i < 2 ? "eager" : "lazy"} />
+              <figcaption className="absolute bottom-2 left-2 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium backdrop-blur">
+                {PHOTO_KIND_LABEL[p.kind]}
+              </figcaption>
+            </figure>
           ))}
         </div>
       ) : (
@@ -44,16 +50,27 @@ async function ListingDetail({ params }: Params) {
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold">{listing.title}</h1>
           <p className="mt-2 flex items-start gap-1.5 text-muted-foreground">
-            <MapPin className="mt-1 size-4 shrink-0" strokeWidth={1.75} /> {listing.city} · exact address shared after your booking is confirmed
+            <MapPin className="mt-1 size-4 shrink-0" strokeWidth={1.75} /> {locality} · full address and exact location shared once your payment is verified
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            {listing.connectorTypes.map((c) => (
-              <span key={c} className="rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
-                {CONNECTOR_LABEL[c as ConnectorName] ?? c}
+            {listing.scooterPoints > 0 && (
+              <span className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
+                <Bike className="size-3.5" strokeWidth={1.75} /> {listing.scooterPoints} scooter {listing.scooterPoints === 1 ? "point" : "points"}
               </span>
-            ))}
+            )}
+            {listing.carSockets > 0 && (
+              <span className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-sm font-medium text-accent-foreground">
+                <Car className="size-3.5" strokeWidth={1.75} /> {listing.carSockets} car {listing.carSockets === 1 ? "socket" : "sockets"}
+              </span>
+            )}
+            {listing.carSockets > 0 &&
+              listing.connectorTypes.map((c) => (
+                <span key={c} className="rounded-full border px-3 py-1 text-sm">
+                  {CONNECTOR_LABEL[c as ConnectorName] ?? c}
+                </span>
+              ))}
             <span className="flex items-center gap-1 rounded-full border px-3 py-1 text-sm">
-              <Zap className="size-3.5" strokeWidth={1.75} /> {listing.powerWatts / 1000} kW
+              <Zap className="size-3.5" strokeWidth={1.75} /> {formatWatts(listing.powerWatts)} total
             </span>
             <span className="rounded-full border px-3 py-1 text-sm font-semibold">{formatINRShort(listing.pricePerHourPaise)}/h</span>
           </div>
@@ -72,7 +89,12 @@ async function ListingDetail({ params }: Params) {
               <dd>{days.length === 7 ? "Every day" : days.join(", ")}</dd>
             </div>
           </dl>
-          <div className="mt-6 h-64 overflow-hidden rounded-xl border">
+
+          <div className="mt-8">
+            <TrustPanel trust={trust} />
+          </div>
+
+          <div className="mt-8 h-64 overflow-hidden rounded-xl border">
             <MapView
               center={[listing.approxLat, listing.approxLng]}
               zoom={14}
@@ -83,7 +105,12 @@ async function ListingDetail({ params }: Params) {
           <p className="mt-2 text-xs text-muted-foreground">The charger is somewhere inside the circle.</p>
         </div>
         <div className="lg:sticky lg:top-20 lg:self-start">
-          <BookingPanel listingId={listing.id} pricePerHourPaise={listing.pricePerHourPaise} />
+          <BookingPanel
+            listingId={listing.id}
+            pricePerHourPaise={listing.pricePerHourPaise}
+            carSockets={listing.carSockets}
+            scooterPoints={listing.scooterPoints}
+          />
         </div>
       </div>
     </>

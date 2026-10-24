@@ -2,7 +2,7 @@
 // guarded UPDATE … WHERE status = from, an append-only booking_events row, and the outbox emails.
 // No "server-only" import: the worker (tsx) calls this too.
 import type { ActorType, Booking, BookingStatus, Prisma, VerifiedVia } from "@/generated/prisma/client";
-import { BOOKING_STATUS } from "@/lib/constants";
+import { BOOKING_STATUS, isVehicleType, socketLabel } from "@/lib/constants";
 import { newToken, sha256 } from "@/server/auth/crypto";
 import { db } from "@/server/db";
 import { enqueueEmail } from "@/server/email/outbox";
@@ -133,9 +133,12 @@ export async function transition(input: TransitionInput): Promise<Booking> {
         params: {
           ...slot,
           bookingId,
+          spot: socketLabel(isVehicleType(current.vehicleType) ? current.vehicleType : "CAR", current.socketNo),
+          buildingName: l.buildingName,
           addressLine: l.addressLine,
           landmark: l.landmark,
           city: l.city,
+          state: l.state,
           pincode: l.pincode,
           lat: l.lat,
           lng: l.lng,

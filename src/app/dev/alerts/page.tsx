@@ -4,7 +4,7 @@ import { AlertCard } from "@/components/dev/alert-card";
 import { requirePageRole } from "@/server/auth/guards";
 import { db } from "@/server/db";
 
-export const metadata: Metadata = { title: "Bank alerts · Jeev dev" };
+export const metadata: Metadata = { title: "Bank alerts · Plugo dev" };
 
 async function Alerts() {
   await requirePageRole("DEVELOPER");

@@ -1,65 +1,111 @@
-// Demo data (PLAYBOOK Phase 2): used by `pnpm db:seed` and the developer console's "Seed demo data".
+// Demo data (PLAYBOOK Phase 2, updated in Phase 12): used by `pnpm db:seed` and the developer console's "Seed demo data".
 // Idempotent: upserts users by email and listings by (provider, title). No "server-only": tsx runs it.
 import { ConnectorType, Role } from "@/generated/prisma/client";
 import { approxCoord } from "@/lib/geo";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
-// Offsets in km (north, east) from SEED_CENTER: 0.5–3 km away in different directions.
-const LISTINGS = [
+type SeedListing = {
+  title: string;
+  description: string;
+  connectorTypes: ConnectorType[];
+  powerWatts: number;
+  carSockets: number;
+  scooterPoints: number;
+  pricePerHourPaise: number;
+  landmark: string;
+  /** km (north, east) from SEED_CENTER, or a fixed spot in another city (the "travelling" demo). */
+  at: { offsetKm: [number, number] } | { lat: number; lng: number; city: string; state: string; pincode: string };
+};
+
+const LISTINGS: SeedListing[] = [
   {
     title: "Green Villa Home Charger",
-    description: "Wall-mounted Type 2 charger in a covered driveway. Quiet lane, easy to reverse in.",
+    description: "Wall-mounted Type 2 charger in a covered driveway, plus a plug point for scooters. Quiet lane, easy to reverse in.",
     connectorTypes: [ConnectorType.TYPE2],
     powerWatts: 7400,
-    pricePerHourPaise: 12000,
-    offsetKm: [0.4, 0.3],
+    carSockets: 1,
+    scooterPoints: 1,
+    pricePerHourPaise: 800,
     landmark: "Opposite the park gate",
+    at: { offsetKm: [0.4, 0.3] },
   },
   {
-    title: "Corner Bakery 15A Socket",
-    description: "Standard 15A socket next to the bakery's parking bay. Grab a coffee while you charge.",
-    connectorTypes: [ConnectorType.SOCKET_15A],
-    powerWatts: 3300,
-    pricePerHourPaise: 4000,
-    offsetKm: [-0.8, 0.6],
+    title: "Corner Bakery Scooter Point",
+    description: "Two 5A/15A plug points next to the bakery's two-wheeler parking. Grab a coffee while you charge.",
+    connectorTypes: [],
+    powerWatts: 2000,
+    carSockets: 0,
+    scooterPoints: 2,
+    pricePerHourPaise: 300,
     landmark: "Next to the bakery",
+    at: { offsetKm: [-0.8, 0.6] },
   },
   {
     title: "Tech Park Fast Charger",
-    description: "CCS2 DC fast charger in the visitor parking of a tech park. Security will guide you.",
+    description: "CCS2 DC fast charger and a Type 2 point in the visitor parking of a tech park. Security will guide you.",
     connectorTypes: [ConnectorType.CCS2, ConnectorType.TYPE2],
     powerWatts: 30000,
-    pricePerHourPaise: 15000,
-    offsetKm: [1.6, -1.2],
+    carSockets: 2,
+    scooterPoints: 0,
+    pricePerHourPaise: 1000,
     landmark: "Visitor parking, gate 2",
+    at: { offsetKm: [1.6, -1.2] },
   },
   {
     title: "Apartment Basement Spot",
-    description: "Reserved basement parking with a Bharat AC001 point. Covered and well lit.",
+    description: "Reserved basement parking with a Bharat AC001 point and three scooter plug points. Covered and well lit.",
     connectorTypes: [ConnectorType.BHARAT_AC001, ConnectorType.SOCKET_15A],
-    powerWatts: 3300,
-    pricePerHourPaise: 6000,
-    offsetKm: [-1.9, -1.4],
+    powerWatts: 6600,
+    carSockets: 1,
+    scooterPoints: 3,
+    pricePerHourPaise: 500,
     landmark: "Block B basement",
+    at: { offsetKm: [-1.9, -1.4] },
   },
   {
     title: "Lake View Garage Charger",
-    description: "Private garage with a 7.4 kW Type 2 wallbox. Five minutes' walk from the lake.",
+    description: "Private garage with a 7,400 W Type 2 wallbox. Five minutes' walk from the lake.",
     connectorTypes: [ConnectorType.TYPE2],
     powerWatts: 7400,
-    pricePerHourPaise: 10000,
-    offsetKm: [2.4, 1.5],
+    carSockets: 1,
+    scooterPoints: 0,
+    pricePerHourPaise: 700,
     landmark: "Near the lake walking path",
+    at: { offsetKm: [2.4, 1.5] },
   },
   {
     title: "Clinic Car Park CHAdeMO",
     description: "CHAdeMO and CCS2 charger in a clinic's car park. Available all day, every day.",
     connectorTypes: [ConnectorType.CHADEMO, ConnectorType.CCS2],
     powerWatts: 25000,
-    pricePerHourPaise: 13000,
-    offsetKm: [-0.6, -2.8],
+    carSockets: 2,
+    scooterPoints: 2,
+    pricePerHourPaise: 900,
     landmark: "Behind the clinic",
+    at: { offsetKm: [-0.6, -2.8] },
+  },
+  {
+    title: "Mysuru Palace Road Charger",
+    description: "Type 2 wallbox and scooter points in a guest-house courtyard, 10 minutes from the palace. Handy on a Bengaluru–Mysuru trip.",
+    connectorTypes: [ConnectorType.TYPE2],
+    powerWatts: 7400,
+    carSockets: 1,
+    scooterPoints: 2,
+    pricePerHourPaise: 600,
+    landmark: "Behind the guest house reception",
+    at: { lat: 12.3086, lng: 76.6499, city: "Mysuru", state: "Karnataka", pincode: "570001" },
+  },
+  {
+    title: "Mysuru Ring Road Scooter Stop",
+    description: "Four scooter plug points at a tea stall on the ring road. Shade and seating while you wait.",
+    connectorTypes: [],
+    powerWatts: 3000,
+    carSockets: 0,
+    scooterPoints: 4,
+    pricePerHourPaise: 400,
+    landmark: "Next to the tea stall",
+    at: { lat: 12.3262, lng: 76.6203, city: "Mysuru", state: "Karnataka", pincode: "570017" },
   },
 ];
 
@@ -84,7 +130,7 @@ export async function seedDemoData(): Promise<SeedResult> {
   if (taken.has(providerEmail)) throw new Error("SEED_PROVIDER_EMAIL must differ from the developer email (one role per email).");
   taken.add(providerEmail);
 
-  const developer = await upsertUser(developerEmail, Role.DEVELOPER, { fullName: "Jeev Developer" });
+  const developer = await upsertUser(developerEmail, Role.DEVELOPER, { fullName: "Plugo Developer" });
   const provider = await upsertUser(providerEmail, Role.PROVIDER, {
     fullName: "Demo Provider",
     city,
@@ -102,33 +148,41 @@ export async function seedDemoData(): Promise<SeedResult> {
 
   const kmPerDegLng = KM_PER_DEG_LAT * Math.cos((env.SEED_CENTER_LAT * Math.PI) / 180);
   for (const [i, l] of LISTINGS.entries()) {
-    const lat = env.SEED_CENTER_LAT + l.offsetKm[0]! / KM_PER_DEG_LAT;
-    const lng = env.SEED_CENTER_LNG + l.offsetKm[1]! / kmPerDegLng;
+    const { at, ...fields } = l;
+    const place =
+      "offsetKm" in at
+        ? {
+            lat: env.SEED_CENTER_LAT + at.offsetKm[0] / KM_PER_DEG_LAT,
+            lng: env.SEED_CENTER_LNG + at.offsetKm[1] / kmPerDegLng,
+            city,
+            state: "Karnataka",
+            pincode: "560038",
+          }
+        : at;
     const data = {
+      ...fields,
       providerId: provider.id,
-      title: l.title,
-      description: l.description,
-      addressLine: `${12 + i * 7}, ${i + 3}th Cross Road`,
-      landmark: l.landmark,
-      city,
-      pincode: "560038",
-      lat,
-      lng,
-      approxLat: approxCoord(lat),
-      approxLng: approxCoord(lng),
-      connectorTypes: l.connectorTypes,
-      powerWatts: l.powerWatts,
-      pricePerHourPaise: l.pricePerHourPaise,
+      buildingName: `No. ${12 + i * 7}, ${l.title.split(" ")[0]} House`,
+      addressLine: `${i + 3}th Cross Road`,
+      city: place.city,
+      state: place.state,
+      pincode: place.pincode,
+      lat: place.lat,
+      lng: place.lng,
+      approxLat: approxCoord(place.lat),
+      approxLng: approxCoord(place.lng),
       openMinute: 7 * 60,
       closeMinute: 22 * 60,
       openDays: [1, 2, 3, 4, 5, 6, 7],
-      accessInstructions: "Ring the bell at the gate and mention your Jeev booking reference.",
+      accessInstructions: "Ring the bell at the gate and mention your Plugo booking reference.",
       isActive: true,
     };
     const existing = await db.listing.findFirst({ where: { providerId: provider.id, title: l.title }, select: { id: true } });
     if (existing) await db.listing.update({ where: { id: existing.id }, data });
     else await db.listing.create({ data });
   }
+  // The old "Corner Bakery 15A Socket" demo listing became a scooter point; hide the stale copy if it exists.
+  await db.listing.updateMany({ where: { providerId: provider.id, title: "Corner Bakery 15A Socket" }, data: { isActive: false } });
 
   return { developerId: developer.id, userId, providerId: provider.id, listings: LISTINGS.length, warnings };
 }

@@ -1,6 +1,6 @@
 // Safe for the browser: no secrets here.
 
-export const SESSION_COOKIE = "jeev_session";
+export const SESSION_COOKIE = "plugo_session";
 
 export const OTP_LENGTH = 6;
 export const OTP_RESEND_SEC = 60;
@@ -47,11 +47,53 @@ export const WEEKDAYS = [
   { day: 7, short: "Sun" },
 ] as const;
 
-export const MAX_LISTING_PHOTOS = 3;
-export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const VEHICLE_TYPES = ["SCOOTER", "CAR"] as const;
+export type VehicleType = (typeof VEHICLE_TYPES)[number];
 
-export const SEARCH_RADII_KM = [1, 2, 5, 10, 25] as const;
+export const VEHICLE_LABEL: Record<VehicleType, string> = { SCOOTER: "Scooter", CAR: "Car" };
+
+export const isVehicleType = (v: unknown): v is VehicleType => v === "SCOOTER" || v === "CAR";
+
+/** How many bookable sockets a listing has for this vehicle type. */
+export function socketCount(l: { carSockets: number; scooterPoints: number }, v: VehicleType): number {
+  return v === "CAR" ? l.carSockets : l.scooterPoints;
+}
+
+export function socketLabel(v: VehicleType, socketNo: number): string {
+  return v === "CAR" ? `Car socket ${socketNo}` : `Scooter point ${socketNo}`;
+}
+
+export function socketSummary(l: { carSockets: number; scooterPoints: number }): string {
+  const parts: string[] = [];
+  if (l.carSockets > 0) parts.push(`${l.carSockets} car ${l.carSockets === 1 ? "socket" : "sockets"}`);
+  if (l.scooterPoints > 0) parts.push(`${l.scooterPoints} scooter ${l.scooterPoints === 1 ? "point" : "points"}`);
+  return parts.join(" · ");
+}
+
+export const MAX_SOCKETS = 20;
+
+/** Total electricity capacity, entered and shown in watts. */
+export function formatWatts(watts: number): string {
+  return `${new Intl.NumberFormat("en-IN").format(watts)} W`;
+}
+
+export const PHOTO_KINDS = ["BUILDING", "CHARGER"] as const;
+export type PhotoKindName = (typeof PHOTO_KINDS)[number];
+
+export const PHOTO_KIND_LABEL: Record<PhotoKindName, string> = { BUILDING: "Building & entrance", CHARGER: "Charging station" };
+
+export const MAX_PHOTOS_PER_KIND = 3;
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** "High-quality": the short side must be at least this many pixels. Larger photos are scaled down to MAX_PHOTO_EDGE_PX. */
+export const MIN_PHOTO_SHORT_EDGE_PX = 720;
+export const MAX_PHOTO_EDGE_PX = 1920;
+
+/** Price per hour in paise (₹3 to ₹10). */
+export const MIN_PRICE_PAISE = 300;
+export const MAX_PRICE_PAISE = 1000;
+
+export const SEARCH_RADII_KM = [1, 2, 5, 10, 25, 50] as const;
 
 export type BookingStatusName =
   | "PENDING_PAYMENT"

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
-import { CONNECTOR_LABEL } from "@/lib/constants";
+import { CONNECTOR_LABEL, formatWatts, socketSummary } from "@/lib/constants";
 import { formatINR } from "@/lib/money";
 import { minuteToLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,7 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
         </div>
         <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <Zap className="size-3.5" strokeWidth={1.75} />
-          {listing.powerWatts / 1000} kW · {listing.connectorTypes.map((c) => CONNECTOR_LABEL[c]).join(", ")}
+          {[formatWatts(listing.powerWatts), socketSummary(listing), listing.connectorTypes.map((c) => CONNECTOR_LABEL[c]).join(", ")].filter(Boolean).join(" · ")}
         </p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-2">
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">

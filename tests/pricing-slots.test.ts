@@ -1,7 +1,7 @@
 import { DateTime } from "luxon";
 import { describe, expect, it } from "vitest";
 import { computeAmountPaise } from "@/server/bookings/pricing";
-import { checkBookingRequest, generateSlots, type BusyRange, type OpeningHours, type SlotConfig } from "@/server/bookings/slots";
+import { checkBookingRequest, freeSocketNumbers, generateSlots, type BusyRange, type OpeningHours, type SlotConfig } from "@/server/bookings/slots";
 
 // Checkpoint test #1 (PLAYBOOK §2.1): pure pricing + slot functions only.
 
@@ -15,8 +15,9 @@ const dayBefore = ist("2026-10-25T08:00");
 const busy14to15: BusyRange[] = [{ startAt: ist(`${MONDAY}T14:00`), endAt: ist(`${MONDAY}T15:00`) }];
 
 describe("pricing", () => {
-  it("₹120/h for 90 minutes is ₹180 (18000 paise)", () => {
-    expect(computeAmountPaise(12000, 90)).toBe(18000);
+  it("₹8/h for 90 minutes is ₹12 (1200 paise); ₹3/h for 30 minutes is ₹1.50", () => {
+    expect(computeAmountPaise(800, 90)).toBe(1200);
+    expect(computeAmountPaise(300, 30)).toBe(150);
   });
 
   it("rounds half a paisa up", () => {
@@ -29,31 +30,36 @@ describe("pricing", () => {
 describe("slots", () => {
   it("returns no slots on a closed day", () => {
     const weekdaysOnly = { ...everyDay, openDays: [1, 2, 3, 4, 5] };
-    expect(generateSlots({ date: "2026-10-31", hours: weekdaysOnly, busy: [], now: dayBefore, config })).toEqual([]);
+    expect(generateSlots({ date: "2026-10-31", hours: weekdaysOnly, sockets: [[]], now: dayBefore, config })).toEqual([]);
   });
 
   it("drops starts inside the 10-minute lead time", () => {
-    const slots = generateSlots({ date: MONDAY, hours: everyDay, busy: [], now: ist(`${MONDAY}T10:05`), config });
+    const slots = generateSlots({ date: MONDAY, hours: everyDay, sockets: [[]], now: ist(`${MONDAY}T10:05`), config });
     expect(slots[0]?.label).toBe("10:30");
   });
 
-  it("removes starts inside an existing booking", () => {
-    const labels = generateSlots({ date: MONDAY, hours: everyDay, busy: busy14to15, now: dayBefore, config }).map((s) => s.label);
+  it("hides a start only when every socket is booked, and picks a free socket", () => {
+    const labels = generateSlots({ date: MONDAY, hours: everyDay, sockets: [busy14to15], now: dayBefore, config }).map((s) => s.label);
     expect(labels).not.toContain("14:00");
     expect(labels).not.toContain("14:30");
     expect(labels).toContain("13:30");
     expect(labels).toContain("15:00");
+
+    const twoSockets = generateSlots({ date: MONDAY, hours: everyDay, sockets: [busy14to15, []], now: dayBefore, config });
+    expect(twoSockets.find((s) => s.label === "14:00")?.freeSockets).toBe(1);
+    expect(freeSocketNumbers([busy14to15, []], ist(`${MONDAY}T14:30`), ist(`${MONDAY}T15:30`))).toEqual([2]);
+    expect(freeSocketNumbers([busy14to15, busy14to15], ist(`${MONDAY}T14:30`), ist(`${MONDAY}T15:30`))).toEqual([]);
   });
 
   it("caps maxDuration at the next booking", () => {
-    const slots = generateSlots({ date: MONDAY, hours: everyDay, busy: busy14to15, now: dayBefore, config });
+    const slots = generateSlots({ date: MONDAY, hours: everyDay, sockets: [busy14to15], now: dayBefore, config });
     const max = (label: string) => slots.find((s) => s.label === label)?.maxDurationMinutes;
     expect(max("13:00")).toBe(60);
     expect(max("13:30")).toBe(30);
   });
 
   it("caps maxDuration at closing time and at 240 minutes", () => {
-    const slots = generateSlots({ date: MONDAY, hours: everyDay, busy: [], now: dayBefore, config });
+    const slots = generateSlots({ date: MONDAY, hours: everyDay, sockets: [[]], now: dayBefore, config });
     const max = (label: string) => slots.find((s) => s.label === label)?.maxDurationMinutes;
     expect(max("07:00")).toBe(240);
     expect(max("21:00")).toBe(60);

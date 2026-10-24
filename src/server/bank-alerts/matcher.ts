@@ -11,10 +11,10 @@ import { log } from "@/server/log";
 const TOO_OLD_SLACK_MS = 10 * 60_000;
 
 type PaymentWithBooking = Payment & {
-  booking: { id: string; status: string; createdAt: Date; provider: { email: string; accountLast4: string | null } };
+  booking: { id: string; status: string; createdAt: Date; provider: { email: string } };
 };
 
-const paymentInclude = { booking: { select: { id: true, status: true, createdAt: true, provider: { select: { email: true, accountLast4: true } } } } } as const;
+const paymentInclude = { booking: { select: { id: true, status: true, createdAt: true, provider: { select: { email: true } } } } } as const;
 
 /** Conditions that don't depend on a payment. */
 function precheck(alert: BankAlert): MatchResult | null {
@@ -44,8 +44,6 @@ export function evaluate(alert: BankAlert, payment: PaymentWithBooking): MatchRe
           : alert.trust === "SIMULATED";
   if (!boundToProvider) return "PROVIDER_MISMATCH";
 
-  const providerLast4 = payment.booking.provider.accountLast4;
-  if (providerLast4 && alert.accountLast4 && !providerLast4.endsWith(alert.accountLast4)) return "ACCOUNT_MISMATCH";
   if (alert.amountPaise !== payment.amountPaise) return "AMOUNT_MISMATCH";
   if (alert.receivedAt.getTime() < payment.booking.createdAt.getTime() - TOO_OLD_SLACK_MS) return "TOO_OLD";
   return "MATCHED";

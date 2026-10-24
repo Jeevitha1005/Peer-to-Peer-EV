@@ -28,7 +28,6 @@ export const PATCH = handle(async (req) => {
             upiVpa: body.upiVpa,
             upiPayeeName: body.upiPayeeName,
             city: body.city,
-            accountLast4: body.accountLast4 ?? null,
           }
         : { fullName: body.fullName, city: body.city ?? null },
   });

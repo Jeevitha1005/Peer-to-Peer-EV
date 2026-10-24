@@ -4,7 +4,7 @@ import { AuthFormSkeleton } from "@/components/auth/auth-shell";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { publicUser, requirePageRole } from "@/server/auth/guards";
 
-export const metadata: Metadata = { title: "Profile · Jeev" };
+export const metadata: Metadata = { title: "Profile · Plugo" };
 
 async function Profile() {
   const user = await requirePageRole("PROVIDER");
