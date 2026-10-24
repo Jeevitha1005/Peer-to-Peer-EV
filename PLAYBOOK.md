@@ -6,8 +6,8 @@
 > `ARCHITECTURE.md` decides WHAT to build. This file decides HOW, IN WHAT ORDER, and HOW MUCH TO TEST.
 
 **Project:** Plugo, an EV charging spot sharing website for scooters and cars (college mini project, small demo, not a hackathon).
-**Name:** the product is **Plugo**. "Jeev" was the internal dev name; it must never appear in the UI, emails or booking references (`PLG-XXXXXX`). Older docs (ARCHITECTURE.md) still say Jeev.
-**Status:** Phases 0–11 done. Phase 12 (client feedback, see §3) supersedes ARCHITECTURE.md where they differ. Remaining: the manual demo checklist (§9) on real phones.
+**Name:** the product is **Plugo** everywhere (UI, emails, docs, booking references `PLG-XXXXXX`, cookie `plugo_session`). Never reintroduce the old internal dev name.
+**Status:** Phases 0–12 built (ARCHITECTURE.md v1.1 includes Phase 12). Open items are in the Phase 12 checklist (§3) and `STATUS.md`; real-phone tests (§9) still to do.
 **Budget:** ₹0. Every tool is free with no credit card. **Never add a paid service.**
 
 ---
@@ -65,22 +65,22 @@ The student has a limited token budget. Wasting tokens on repeated testing and c
   - macOS: `brew install cloudflared`
   - Linux: the .deb from Cloudflare's GitHub releases
 - [ ] **Supabase** (supabase.com, sign in with GitHub, no card):
-  - New project `jeev`, region **Mumbai (ap-south-1)**. Save the DB password.
+  - New project `plugo`, region **Mumbai (ap-south-1)**. Save the DB password.
   - Database → Extensions: enable **postgis** and **btree_gist**.
   - Click **Connect** → copy the **Session pooler** URI (port 5432; IPv4-safe). Don't use the "Direct" URI; it is IPv6-only and fails on many Wi-Fi networks.
   - Project Settings → API: copy the **Project URL** and the **service_role** key.
   - Storage → New bucket `listing-photos`, **Public** ON.
-- [ ] **Gmail:** create a project Gmail (e.g. `jeev.demo.<name>@gmail.com`), or use your own if you want Mode A (auto-verify directly).
+- [ ] **Gmail:** create a project Gmail (e.g. `plugo.demo.<name>@gmail.com`), or use your own if you want Mode A (auto-verify directly).
   - Google Account → Security → turn ON **2-Step Verification**.
-  - Go to `myaccount.google.com/apppasswords` → create app password "Jeev" → copy the 16 characters (no spaces).
+  - Go to `myaccount.google.com/apppasswords` → create app password "Plugo" → copy the 16 characters (no spaces).
   - IMAP is on by default in current Gmail. If it's not, Gmail Settings → Forwarding and POP/IMAP → Enable IMAP.
 - [ ] Check that your bank sends **credit alert emails** for UPI (enable email alerts in net banking if needed). If your bank only sends SMS, the manual-confirm path still works.
-- [ ] Create a GitHub repo `jeev` (private is fine).
+- [ ] Create a GitHub repo `plugo` (private is fine).
 
 ### Phase 1 — Scaffold (ARCH §2, §15)
 ```bash
-pnpm create next-app@latest jeev --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --turbopack --use-pnpm
-cd jeev
+pnpm create next-app@latest plugo --ts --tailwind --eslint --app --src-dir --import-alias "@/*" --turbopack --use-pnpm
+cd plugo
 pnpm dlx shadcn@latest init
 pnpm dlx shadcn@latest add button card input label tabs dialog sheet badge skeleton sonner input-otp select checkbox textarea separator dropdown-menu
 pnpm add zod luxon motion canvas-confetti lucide-react qrcode nodemailer imapflow mailparser leaflet react-leaflet @supabase/supabase-js dotenv
@@ -137,7 +137,7 @@ export default defineConfig({
   5. Review → Publish.
 - [ ] `/provider/listings` (cards, active toggle, edit).
 - [ ] Leaflet must be client-only: `const Map = dynamic(() => import("@/components/map/map-view"), { ssr: false })` inside a `"use client"` file. Import `leaflet/dist/leaflet.css`. Fix the default marker icons. Show the attribution "© OpenStreetMap contributors".
-- [ ] Nominatim calls go only from the server, with header `User-Agent: Jeev-College-Demo/1.0 (<GMAIL_USER>)`, ≤ 1 req/s, and search on submit only (no autocomplete).
+- [ ] Nominatim calls go only from the server, with header `User-Agent: Plugo-College-Demo/1.0 (<GMAIL_USER>)`, ≤ 1 req/s, and search on submit only (no autocomplete).
 - **Done when:** a provider can create a listing with photos and see it in their list.
 
 ### Phase 5 — Search, slots, booking (ARCH §5.3, §7, §10)
@@ -192,18 +192,29 @@ export default defineConfig({
 - [ ] `pnpm smoke`: `scripts/smoke.ts` calls the running server using two session cookies the student copies from the browser after logging in (`SMOKE_USER_COOKIE`, `SMOKE_DEV_COOKIE` env vars). Steps: nearby search → slots → book → submit UTR `499999999999` → `/api/dev/simulate-alert` → expect status CONFIRMED. Print PASS/FAIL per step.
 - [ ] The manual demo checklist (§9). Fix only failures. Done.
 
-### Phase 12 — Client feedback (supersedes ARCHITECTURE.md where they differ)
-- **Branding:** Plugo everywhere user-facing; references `PLG-`; session cookie `plugo_session`.
-- **Vehicle type:** drivers must pick **Scooter** or **Car** (search page and booking panel; never defaulted). Search, slots and bookings take `vehicle`; a scooter search never shows car-only chargers.
-- **Inventory:** listings have `car_sockets` and `scooter_points` (0–20, at least 1 total) and total capacity `power_watts` (entered in watts). Car connectors are required only when there are car sockets.
-- **Double booking:** each booking holds one socket (`vehicle_type`, `socket_no`). The exclusion constraint is now per `(listing_id, vehicle_type, socket_no)`. A start time is offered while any socket of that type is free (`generateSlots` takes per-socket busy lists), and `createBooking` tries free sockets in order, moving to the next on `23P01`.
-- **Location:** building name/number, street & area, landmark (optional), city, state, pincode, plus exact lat/lng (editable, or "I'm at the charger" GPS). Revealed with directions only after CONFIRMED.
-- **Photos:** kinds `BUILDING` and `CHARGER`, ≥1 of each to publish, ≤3 each, short side ≥720 px; the browser scales them to ≤1920 px JPEG before upload (server limit 5 MB).
-- **Price:** ₹3–₹10 per hour (`price_ck` 300–1000 paise).
-- **Trust (still no KYC):** ratings only from drivers of COMPLETED bookings (`reviews`, one per booking), provider stats, listing checks, the "Trusted provider" badge (≥3 completed, avg ≥4, all checks), and "check the UPI name before you pay" on the pay panel.
-- **Travel:** search any city/area (radius up to 50 km) and "Travelling? chargers in …" city chips (`/api/listings/cities`).
-- **Removed:** the provider's optional "last 4 digits of bank account" field and the ACCOUNT_MISMATCH check.
-- Migration: `20261024120000_plugo_feedback` (hand-written; keep its constraints in any later migration).
+### Phase 12 — Client feedback (folded into ARCHITECTURE.md v1.1; verification detail in `STATUS.md`)
+Code (all committed, typecheck/lint/build pass):
+- [x] **Branding:** Plugo everywhere (UI, emails, docs); references `PLG-`; session cookie `plugo_session`.
+- [x] **Vehicle type:** drivers must pick **Scooter** or **Car** (search + booking panel; never defaulted). Verified via API: scooter search hides car-only chargers.
+- [x] **Inventory:** `car_sockets`, `scooter_points` (0–20, ≥1 total), total capacity `power_watts` in watts; car connectors only when there are car sockets.
+- [x] **Double booking per socket:** `(listing_id, vehicle_type, socket_no)` exclusion constraint (verified in DB); free sockets tried in order on `23P01`.
+- [x] **Location:** building, street & area, landmark (optional), city, state, pincode, exact lat/lng (pin, typed, or GPS); revealed with directions after CONFIRMED.
+- [x] **Photos:** `BUILDING` + `CHARGER`, ≥1 each to publish, ≤3 each, short side ≥720 px, resized to ≤1920 px JPEG; "Take photo" / "Choose from gallery".
+- [x] **Price:** ₹3–₹10 per hour (verified: all prices in range, schema rejects ₹2 and ₹11).
+- [x] **Trust (no KYC):** COMPLETED-only ratings, provider stats, listing checks, "Trusted provider" badge, payee-name warning.
+- [x] **Provider reports:** report sheet, "Name doesn't match? Don't pay — report it", `/dev/reports`, 3 emails; 3+ OPEN reports hide the badge.
+- [x] **Travel:** search any city/area (≤ 50 km) + other-city row (verified via API with the Mysuru listings).
+- [x] **Incomplete listings** hidden from search/booking (one `listingCompleteness()`), provider banner, `/dev` count.
+- [x] **Listing errors:** specific codes with `field`, per-step logs, inline wizard errors; startup warning for the IPv6-only Direct DB host.
+- [x] **Removed:** the bank-account last-4 field and the ACCOUNT_MISMATCH check.
+- [x] **Phone diagnostics** page `/dev/diagnostics`.
+Not done yet (honest):
+- [ ] Apply migration `20261024172612_provider_reports` (`pnpm prisma migrate deploy`) — booking pages fail until it runs.
+- [ ] Re-run `pnpm db:seed` (placeholder photos) — until then 0 live listings are complete, so search is empty.
+- [ ] Switch `DATABASE_URL` to the Supabase **Session pooler** URI (Direct host is IPv6-only).
+- [ ] Logged-in checks: concurrent booking of the last socket, address reveal after CONFIRMED, ₹2/₹11 via the API, `scripts/repro-listing.ts`, `pnpm smoke` (need session cookies).
+- [ ] Real-phone tests (item 9): location allow/deny/GPS-off, live dot, UPI in GPay/PhonePe/Paytm, camera photo.
+- Migrations: `20261024120000_plugo_feedback`, `20261024172612_provider_reports` (hand-written constraints; keep them in any later migration).
 
 ---
 
@@ -213,7 +224,7 @@ export default defineConfig({
 - **Route handler pattern** (`src/server/http.ts`): `handle(async (req) => { const body = schema.parse(await req.json()); … return json(data) })`. It catches `AppError(code, status, message)` and ZodError and returns the standard error JSON. Next 16: dynamic `params` is a Promise, so use `const { id } = await params`. `cookies()` is async.
 - **Money:** integer paise everywhere. Display with `formatINR(paise)` = `new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100)`.
 - **Time:** store UTC; display and slot math in `Asia/Kolkata` with Luxon. Never trust the browser clock for rules.
-- **IDs in URLs:** uuid. Human code = `booking.reference` (JEV-XXXXXX).
+- **IDs in URLs:** uuid. Human code = `booking.reference` (PLG-XXXXXX).
 - **Logging:** `log.info("booking.confirmed", { bookingId })`. Never log emails' bodies, OTPs, passwords, or tokens.
 - **Copy:** buttons say what they do ("Pay ₹180 with UPI", "Payment received — allow booking"). Errors are human ("That UTR must be exactly 12 digits."). Loading text is specific ("Finding chargers near you…").
 
@@ -258,9 +269,9 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>   # server only, never NEXT_PUBLIC_
 SUPABASE_PHOTO_BUCKET=listing-photos
 
 # ── Gmail (one account sends AND reads) ──
-GMAIL_USER=jeev.demo.yourname@gmail.com
+GMAIL_USER=plugo.demo.yourname@gmail.com
 GMAIL_APP_PASSWORD=abcdefghijklmnop          # 16 chars, no spaces
-MAIL_FROM_NAME=Jeev EV
+MAIL_FROM_NAME=Plugo EV
 
 # ── Auto-verify from bank emails ──
 BANK_ALERT_AUTOVERIFY=true
@@ -343,19 +354,20 @@ Works at 375 px with no sideways scroll · loading + empty + error states exist 
 
 ---
 
-## 9. Demo Script (viva, about 6 minutes)
+## 9. Demo Script (viva, about 8 minutes)
 1. `pnpm demo` → show the terminal QR, then open the tunnel URL on the projector **and** a phone.
-2. Landing page → login as **Charging Provider** (`you+provider@gmail.com`) → OTP arrives in Gmail → show the profile with UPI ID.
-3. Create a listing (map pin, photos, hours) → it appears on `/search`.
-4. On the phone, login as **User** → search → open the listing → pick a slot → "Book for ₹X".
-5. Second phone/browser tries the same slot → "That slot was just taken" (explain the exclusion constraint).
-6. Pay: show the QR and the UPI button → pay ₹1–₹10 for real **or** skip → enter the UTR.
-7. **Auto path:** a real bank email arrives → booking turns CONFIRMED with confetti. Or open the hidden **Developer** tab (5 logo taps) → Simulate alert → CONFIRMED.
+2. Landing page → login as **Charging Provider** (`you+provider@gmail.com`) → OTP arrives in Gmail → show the profile with UPI ID and the exact UPI name.
+3. Create a listing: 1 car socket + 2 scooter points, capacity in watts, ₹3–₹10/h, full address, "I'm at the charger" GPS pin, then **Take photo** of the building and the charger → publish → it appears on `/search`.
+4. On the phone, login as **User** → `/search` → **choose Scooter** (car-only chargers disappear) → tap "Travelling? Mysuru" to show other cities → open a listing (trust panel, labelled photos).
+5. Pick a slot → "Book for ₹X" (₹1.50 minimum: 30 min at ₹3/h). A second phone books the same time: it gets the **other free socket**; a third gets "That slot was just taken" (explain the per-socket exclusion constraint).
+6. Pay: show the QR, the UPI button and the **"check the name"** warning → pay ₹1.50–₹10 for real **or** skip → enter the UTR.
+7. **Auto path:** a real bank email arrives → booking turns CONFIRMED with confetti. Or open the hidden **Developer** tab (5 logo taps) → Simulate alert → CONFIRMED → show the full address, coordinates and "Get directions".
 8. **Manual path:** a second booking → the provider's email "Payment received" button → CONFIRMED.
-9. Show the emails received, `/dev/alerts` (trust + match result), and the Supabase tables.
-10. Explain the key decisions (ARCH §16).
+9. **Report flow:** on a third booking tap "Name doesn't match? Don't pay — report it" → booking cancelled, report sheet preselected → send → show the 3 emails (provider gets the reason only) and `/dev/reports` (change status, add a note).
+10. Show `/dev/diagnostics` on the phone (secure context, location, UPI link, camera upload), `/dev/alerts`, and the Supabase tables.
+11. Explain the key decisions (ARCH §16, incl. per-socket booking, price cap, COMPLETED-only ratings).
 
-**Day before:** open the Supabase dashboard (un-pause), send a test email from `/dev`, charge the laptop, keep a hotspot ready.
+**Day before:** open the Supabase dashboard (un-pause), send a test email from `/dev`, run `/dev/diagnostics` on the demo phone, charge the laptop, keep a hotspot ready.
 
 ---
 
@@ -372,6 +384,7 @@ Works at 375 px with no sideways scroll · loading + empty + error states exist 
 | Map is blank / markers missing | Leaflet CSS not imported or the component rendered on the server; use `dynamic(..., { ssr:false })` |
 | UPI button says the payment is not allowed | Some apps block links to personal UPI IDs; scan the QR from another phone or copy the UPI ID |
 | Bank email not matched | Look at `/dev/alerts` → match_result tells why (UNTRUSTED → add the domain to `BANK_SENDER_DOMAINS`; PROVIDER_MISMATCH → set `INBOX_OWNER_PROVIDER_EMAIL` or use forwarding) |
+| Switching to a new Gmail (e.g. a Plugo account) | 1. On the new account turn on 2-Step Verification, then create an app password at `myaccount.google.com/apppasswords`. 2. In `.env` set `GMAIL_USER=<new address>` and `GMAIL_APP_PASSWORD=<16 chars, no spaces>` (and `INBOX_OWNER_PROVIDER_EMAIL` if you use Mode A). 3. Restart `pnpm demo` (or `pnpm start:all`) so the web server **and** the worker reload `.env`. 4. Open `/dev` → "Send test email" → check it arrives and the outbox shows SENT (FAILED + `535` = wrong app password). |
 
 ---
 

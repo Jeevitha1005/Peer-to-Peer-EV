@@ -1,4 +1,4 @@
-# PROMPTS.md — Copy-Paste Prompts for Building Jeev
+# PROMPTS.md — Copy-Paste Prompts for Building Plugo
 
 > For you (the student), not the AI. Paste one prompt per phase, in order. Start a **new chat** for each phase to save tokens.
 

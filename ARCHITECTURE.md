@@ -1,8 +1,8 @@
-# ARCHITECTURE.md — Jeev (EV Charging Spot Sharing, College Demo)
+# ARCHITECTURE.md — Plugo (EV Charging Spot Sharing, College Demo)
 
-> System design for **Jeev**, a peer-to-peer EV charging / parking-spot sharing website for India.
+> System design for **Plugo**, a peer-to-peer EV charging spot sharing website for India (scooters and cars).
 > Read with `PLAYBOOK.md` (rules, build order, token budget). This file = WHAT to build. PLAYBOOK = HOW and IN WHAT ORDER.
-> **Status: NOT STARTED — Phase 0.** No code exists yet. Do not assume anything is built.
+> **Status: built (Phases 0–12).** Phase 12 (client feedback) is folded into the sections below. Current verification status: `STATUS.md`.
 
 ---
 
@@ -16,10 +16,10 @@ A **single Next.js website** that runs on the student's **laptop**. People who o
 
 ### 1.1 In scope (build all of this)
 1. Email-OTP login with 3 roles: **User**, **Charging Provider**, **Developer** (hidden).
-2. Provider profile: name, **UPI ID**, payee name, city, optional bank-account last 4 digits.
-3. Provider listings: title, address, map pin, connector types, power, ₹/hour, open hours/days, access instructions, up to 3 photos.
-4. Map search for nearby listings (PostGIS `ST_DWithin`), with the location shown as approximate until the booking is confirmed.
-5. Slot picker in 30-minute steps, bookings of 30–240 minutes, with no double booking (enforced by a database exclusion constraint).
+2. Provider profile: name, **UPI ID**, payee name (exactly as the UPI app shows it), city. (The old optional bank-account last-4 field was removed.)
+3. Provider listings: title, **full address** (building name/number, street & area, landmark, city, state, pincode), **exact lat/lng** (pin, typed, or GPS), **car sockets** and **scooter charging points** (0–20 each, ≥ 1 total), car connector types (only if there are car sockets), **total capacity in watts**, **₹3–₹10 per hour**, open hours/days, access instructions, photos: **≥ 1 building + ≥ 1 charging-station photo** (≤ 3 each, short side ≥ 720 px). Listings missing any of these are kept but hidden from search and booking until completed.
+4. Map search for nearby listings (PostGIS `ST_DWithin`, **radius up to 50 km**) for the **vehicle type the driver must choose (Scooter / Car)**: a scooter search never shows car-only chargers. Search any city/area, plus a "Travelling? chargers in …" **other-city row**. Location stays approximate until the booking is confirmed.
+5. Slot picker in 30-minute steps, bookings of 30–240 minutes. **Each booking holds one socket**; a start is offered while any socket of that vehicle type is free. No double booking per socket (database exclusion constraint).
 6. Direct UPI payment: QR code, `upi://pay` button, and a "Copy UPI ID" button.
 7. UTR submission (exactly 12 digits; the same UTR can never be used twice).
 8. **Auto-verification**: a background worker reads bank alert emails over Gmail IMAP and matches the UTR and amount.
@@ -29,9 +29,12 @@ A **single Next.js website** that runs on the student's **laptop**. People who o
 12. Hidden Developer console: system status, data tables, email log, bank-alert log, parser tester, "simulate bank alert", and seed/reset.
 13. A polished, animated, responsive UI that works on a phone browser.
 14. Demo hosting: `localhost`, or the laptop exposed through `cloudflared tunnel --url`.
+15. **Trust without KYC:** 1–5 star **ratings only from drivers of COMPLETED bookings** (one per booking), provider stats, listing checks, a "Trusted provider" badge, and a "check the UPI name before you pay" warning.
+16. **Provider reports:** the booking's driver can report a problem (reason + details); developers review them in `/dev/reports`. 3+ OPEN reports quietly hide the "Trusted provider" badge.
+17. **Phone diagnostics page** `/dev/diagnostics` for real-device tests (location, live location, UPI link, camera upload).
 
 ### 1.2 Out of scope (do NOT build, do NOT add)
-Mobile app (Expo/React Native) · separate backend (NestJS) · KYC · admin approval of listings · platform commission / payouts / GST / PDF invoices · phone numbers or SMS · Firebase · Resend or any email provider other than Gmail · Redis/Upstash · Vercel/Render/any cloud hosting · Cloudflare R2 · Sentry · payment gateways · i18n (English only) · reviews/ratings · chat · refunds inside the app · Storybook/Playwright/Detox.
+Mobile app (Expo/React Native) · separate backend (NestJS) · KYC / ID checks · admin approval of listings · platform commission / payouts / GST / PDF invoices · phone numbers or SMS · Firebase · Resend or any email provider other than Gmail · Redis/Upstash · Vercel/Render/any cloud hosting · Cloudflare R2 · Sentry · payment gateways · i18n (English only) · open (unverified) reviews · chat · refunds or any money movement inside the app · Storybook/Playwright/Detox.
 
 ---
 
@@ -125,7 +128,7 @@ Rules:
 - `AUTH_DEV_SHOW_OTP=true` also prints the OTP to the server terminal (handy if Gmail is slow during the demo).
 
 ### 4.2 Sessions
-- After a successful OTP: generate 32 random bytes as the token. Store `sha256(token)` in `sessions` with a 7-day expiry, and set cookie `jeev_session` (httpOnly, `SameSite=Lax`, `path=/`, `Secure` only when the request is HTTPS, i.e. `x-forwarded-proto === "https"`).
+- After a successful OTP: generate 32 random bytes as the token. Store `sha256(token)` in `sessions` with a 7-day expiry, and set cookie `plugo_session` (httpOnly, `SameSite=Lax`, `path=/`, `Secure` only when the request is HTTPS, i.e. `x-forwarded-proto === "https"`).
 - `getSession()` (server) reads the cookie and loads the session and user from the DB. `requireRole(...roles)` throws `UNAUTHENTICATED` or `FORBIDDEN`.
 - `proxy.ts` (Next 16 replacement for `middleware.ts`, exports `function proxy`) **only** checks that the cookie exists for `/bookings`, `/provider`, `/dev`, `/onboarding`, and redirects to `/login?next=...` if it doesn't. Real role checks happen in layouts and route handlers.
 - CSRF: every non-GET `/api/**` handler checks that the `Origin` host equals the `Host` (or `x-forwarded-host`) header.
@@ -141,7 +144,7 @@ Rules:
 
 Conventions: `snake_case` tables/columns (Prisma `@map`/`@@map`), `uuid` ids (Prisma `@default(uuid(7))`), all times `timestamptz` in UTC, money as **integer paise** (`Int` is enough; max booking = ₹5,000 = 500000 paise), **no floats for money**.
 
-### 5.1 Tables (12)
+### 5.1 Tables (14)
 
 **users**
 | column | type | notes |
@@ -153,7 +156,6 @@ Conventions: `snake_case` tables/columns (Prisma `@map`/`@@map`), `uuid` ids (Pr
 | upi_vpa | text | providers only |
 | upi_payee_name | text | providers only |
 | city | text | |
-| account_last4 | char(4) | optional, providers |
 | created_at, updated_at | timestamptz | |
 
 **otp_codes** — id, email, role_requested, code_hash, expires_at, attempts int default 0, consumed_at, ip, created_at. Index (email, created_at).
@@ -167,13 +169,15 @@ Conventions: `snake_case` tables/columns (Prisma `@map`/`@@map`), `uuid` ids (Pr
 | provider_id | uuid FK users | |
 | title | text (5–80) | |
 | description | text (≤ 600) | |
-| address_line, landmark, city, pincode | text | `pincode` regex `^\d{6}$` |
+| building_name | text | building name / house number (required to publish) |
+| address_line, landmark, city, state, pincode | text | street & area; landmark optional; `pincode` regex `^\d{6}$` |
 | lat, lng | double precision | exact pin (private until CONFIRMED) |
 | approx_lat, approx_lng | double precision | rounded to 0.005° grid (~500 m), set in app code |
 | location | `geography(Point,4326)` | **filled by trigger** from lat/lng; Prisma: `Unsupported("geography(Point, 4326)")?` |
-| connector_types | enum[] `SOCKET_15A`,`TYPE2`,`CCS2`,`BHARAT_AC001`,`CHADEMO` | at least 1 |
-| power_watts | int | e.g. 3300, 7400 |
-| price_per_hour_paise | int | 1000–100000 (₹10–₹1000) |
+| car_sockets, scooter_points | int | 0–20 each, sum ≥ 1 (`sockets_ck`) |
+| connector_types | enum[] `SOCKET_15A`,`TYPE2`,`CCS2`,`BHARAT_AC001`,`CHADEMO` | car connectors; ≥ 1 only when `car_sockets > 0` |
+| power_watts | int | **total** electricity capacity in watts, 500–350000 |
+| price_per_hour_paise | int | **300–1000 (₹3–₹10)**, `price_ck` |
 | open_minute, close_minute | int | minutes from midnight IST, e.g. 480 = 08:00; close > open |
 | open_days | int[] | ISO weekdays 1=Mon … 7=Sun |
 | access_instructions | text | shown only after CONFIRMED |
@@ -182,14 +186,18 @@ Conventions: `snake_case` tables/columns (Prisma `@map`/`@@map`), `uuid` ids (Pr
 
 Indexes: GiST on `location`, btree on `provider_id`.
 
-**listing_photos** — id, listing_id FK (cascade), storage_path, alt_text, sort_order, created_at. Max 3 per listing.
+**listing_photos** — id, listing_id FK (cascade), storage_path, **kind** (`BUILDING`/`CHARGER`), alt_text, sort_order, created_at. Max 3 per kind; publishing needs ≥ 1 of each.
+
+A listing is **complete** (searchable and bookable) only with building, street, city, state, 6-digit pincode, lat/lng, and both photo kinds — one shared function, `listingCompleteness()` in `src/lib/listing-completeness.ts`.
 
 **bookings**
 | column | type | notes |
 |---|---|---|
 | id | uuid PK | |
-| reference | text UNIQUE | `JEV-` + 6 chars from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` |
+| reference | text UNIQUE | `PLG-` + 6 chars from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` |
 | listing_id, user_id, provider_id | uuid FK | provider_id copied from listing |
+| vehicle_type | text `CAR`/`SCOOTER` | chosen by the driver (text, not an enum, so btree_gist can use it) |
+| socket_no | int ≥ 1 | the socket/point the server assigned (first free one) |
 | start_at, end_at | timestamptz | `end_at > start_at` |
 | duration_minutes | int | 30–240, multiple of 30 |
 | amount_paise | int | computed on server only |
@@ -237,6 +245,10 @@ Indexes: GiST on `location`, btree on `provider_id`.
 
 **action_tokens** (one-click email links) — id, token_hash UNIQUE, purpose `CONFIRM_PAYMENT`/`REJECT_PAYMENT`, booking_id, user_id (provider), expires_at (24 h), used_at, created_at.
 
+**reviews** — id, booking_id UNIQUE FK, listing_id FK, rating int (`rating_ck` 1–5), comment (≤ 500), created_at. Only the driver of a **COMPLETED** booking, once.
+
+**provider_reports** — id, booking_id FK, reporter_id FK users, provider_id FK users, reason enum (`PAYEE_NAME_MISMATCH`/`CHARGER_NOT_WORKING`/`NOT_AVAILABLE_AT_SLOT`/`PAYMENT_NOT_ACKNOWLEDGED`/`UNSAFE_SETUP`/`OTHER`), details (`report_details_ck` 10–500 chars), status enum (`OPEN`/`REVIEWED`/`DISMISSED`/`ACTION_TAKEN`), developer_note, created_at, reviewed_at. UNIQUE (booking_id, reporter_id). Allowed for the booking's own driver after a UTR (CONFIRMED, COMPLETED, PAYMENT_REJECTED, EXPIRED) or after cancelling because the UPI name didn't match (that reason only), within 7 days of `end_at`.
+
 **app_state** (key/value) — key text PK, value jsonb, updated_at. Keys: `public_base_url`, `imap_last_uid`, `imap_last_poll_at`, `imap_last_error`, `worker_heartbeat_at`, `imap_poll_now`.
 
 ### 5.2 Custom SQL (Prisma cannot express these, so add them by hand to the first migration)
@@ -255,15 +267,24 @@ END $$ LANGUAGE plpgsql;
 CREATE TRIGGER trg_listings_location BEFORE INSERT OR UPDATE OF lat, lng
   ON listings FOR EACH ROW EXECUTE FUNCTION listings_set_location();
 
--- no double booking (the core DB rule)
+-- no double booking (the core DB rule), per socket since Phase 12 (migration 20261024120000_plugo_feedback):
+-- two drivers can't hold the same socket of the same vehicle type at overlapping times
 ALTER TABLE bookings ADD CONSTRAINT no_overlapping_active_bookings
-  EXCLUDE USING gist (listing_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
+  EXCLUDE USING gist (listing_id WITH =, vehicle_type WITH =, socket_no WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
   WHERE (status IN ('PENDING_PAYMENT','PENDING_VERIFICATION','CONFIRMED'));
 
 ALTER TABLE bookings ADD CONSTRAINT bookings_time_ck CHECK (end_at > start_at);
 ALTER TABLE bookings ADD CONSTRAINT bookings_amount_ck CHECK (amount_paise > 0);
+ALTER TABLE bookings ADD CONSTRAINT vehicle_type_ck CHECK (vehicle_type IN ('CAR', 'SCOOTER'));
+ALTER TABLE bookings ADD CONSTRAINT socket_no_ck CHECK (socket_no >= 1);
 ALTER TABLE payments ADD CONSTRAINT utr_format_ck CHECK (utr ~ '^[0-9]{12}$');
 ALTER TABLE listings ADD CONSTRAINT hours_ck CHECK (close_minute > open_minute);
+ALTER TABLE listings ADD CONSTRAINT price_ck CHECK (price_per_hour_paise BETWEEN 300 AND 1000);
+ALTER TABLE listings ADD CONSTRAINT sockets_ck
+  CHECK (car_sockets BETWEEN 0 AND 20 AND scooter_points BETWEEN 0 AND 20 AND car_sockets + scooter_points >= 1);
+ALTER TABLE listings ADD CONSTRAINT connectors_ck CHECK (car_sockets = 0 OR cardinality(connector_types) >= 1);
+ALTER TABLE reviews ADD CONSTRAINT rating_ck CHECK (rating BETWEEN 1 AND 5);
+ALTER TABLE provider_reports ADD CONSTRAINT report_details_ck CHECK (char_length(details) BETWEEN 10 AND 500);
 
 -- append-only audit
 CREATE OR REPLACE FUNCTION forbid_change() RETURNS trigger AS $$
@@ -272,8 +293,10 @@ CREATE TRIGGER trg_booking_events_ro BEFORE UPDATE OR DELETE ON booking_events
   FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
 -- block Supabase's public Data API from reading our tables (Prisma connects as owner → bypasses RLS)
-ALTER TABLE users ENABLE ROW LEVEL SECURITY;  -- repeat for ALL 12 tables
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;  -- repeat for ALL 14 tables (incl. reviews, provider_reports)
 ```
+
+Later migrations are created with `--create-only` and reviewed so they never drop these hand-written objects.
 
 `'[)'` means the end time is excluded, so 10:00–11:00 and 11:00–12:00 do **not** overlap.
 
@@ -290,6 +313,7 @@ ORDER BY distance_m
 LIMIT 50;
 ```
 Return `distanceKm` **rounded to the nearest 0.5 km** and only the `approx_*` coordinates, so the exact spot cannot be worked out from distances.
+Phase 12: the query also takes `vehicle` (`car_sockets > 0` / `scooter_points > 0`; the connector filter applies to cars only), joins the average rating, and drops incomplete listings via `listingCompleteness()`.
 
 ---
 
@@ -338,9 +362,11 @@ It must also reject any (from, to) pair that is not in the table above.
 amount_paise = round_half_up(price_per_hour_paise × duration_minutes / 60)
              = Math.floor((price_per_hour_paise * duration_minutes + 30) / 60)
 ```
-Example: ₹120/h × 90 min → (12000 × 90 + 30) / 60 → **18000 paise = ₹180.00**. The platform takes no fee: all of it goes to the provider.
+Providers set **₹3–₹10 per hour** (300–1000 paise; Zod + `price_ck`), one price for every socket.
+Example: ₹8/h × 90 min → (800 × 90 + 30) / 60 → **1200 paise = ₹12.00**. The **minimum booking** is 30 min at ₹3/h → (300 × 30 + 30) / 60 → **150 paise = ₹1.50**. The platform takes no fee: all of it goes to the provider.
 
-### 7.2 Slots (`GET /api/listings/:id/slots?date=YYYY-MM-DD`)
+### 7.2 Slots (`GET /api/listings/:id/slots?vehicle=CAR|SCOOTER&date=YYYY-MM-DD`)
+Since Phase 12 the steps below run **per socket** of the chosen vehicle type: a start is offered while at least one socket is free (`freeSockets` is returned), and `maxDurationMinutes` is the longest run any single free socket allows. On create, the server tries the free sockets in order and moves to the next one on `23P01`.
 1. Treat `date` as a date in IST. If its ISO weekday is not in `open_days`, return `[]`.
 2. Build 30-minute starts from `open_minute` up to `close_minute − 30`.
 3. Remove starts earlier than `now + BOOKING_LEAD_MIN` (10 min) or later than `now + BOOKING_HORIZON_DAYS` (7 days).
@@ -360,6 +386,7 @@ The booking page `/bookings/[id]` in PENDING_PAYMENT shows:
 - **QR code** of `upi://pay?pa=<payee_vpa>&pn=<encodeURIComponent(payee_name)>&am=<rupees with 2 decimals>&cu=INR&tn=<reference>` (shown on desktop; scan it with a phone).
 - A **"Pay ₹180 with UPI app"** button (the same link; on Android it opens GPay, PhonePe, or Paytm).
 - A **"Copy UPI ID"** button. Some UPI apps block payment links to personal UPI IDs. When that happens, the user pays by hand to the copied ID, and the rest of the flow is the same.
+- A **payee-name warning**: "Before you pay, check the name. Your UPI app should show <payee_name> for <payee_vpa>. If it shows a different name, don't pay." with the link **"Name doesn't match? Don't pay — report it"**, which cancels the PENDING_PAYMENT booking (cancel reason recorded) and opens the report sheet with `PAYEE_NAME_MISMATCH` preselected.
 - Help text: "Find the 12-digit UTR / UPI Ref No. in your UPI app → transaction details (GPay: 'UPI transaction ID')."
 
 ### 8.2 Submit UTR
@@ -438,32 +465,38 @@ The `/provider/auto-verify` page shows the project inbox address and these steps
 | `BOOKING_EXPIRED_USER` | user | Expired; slot released |
 | `BOOKING_CANCELLED_USER` | user | Provider cancelled + reason; refund will come directly from the provider |
 | `BOOKING_COMPLETED_USER` | user | Thanks; receipt summary with UTR |
+| `REPORT_RECEIVED_USER` | user | Report received; for refunds contact the provider by email (Plugo holds no money) |
+| `REPORT_FILED_PROVIDER` | provider | A driver reported a problem: **reason only, never the details text** |
+| `REPORT_FILED_DEVELOPER` | every `DEVELOPER_EMAILS` | Reason, provider, open-report count, link to `/dev/reports` |
 
 ---
 
 ## 10. API (Next.js Route Handlers under `src/app/api/**`)
 
-All JSON. Errors are always `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "That slot was just taken. Pick another time." } }`. Every input is parsed with a Zod schema from `src/lib/schemas.ts`.
+All JSON. Errors are always `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "That slot was just taken. Pick another time." } }`, plus an optional `field` (e.g. `"pincode"`) so forms can show the message on the right step. Every input is parsed with a Zod schema from `src/lib/schemas.ts`.
 
 | Method & path | Auth | Body / query | Returns |
 |---|---|---|---|
 | POST `/api/auth/otp/request` | — | `{ email, role }` | `{ ok, resendAfterSec }` |
 | POST `/api/auth/otp/verify` | — | `{ email, role, code }` | sets cookie; `{ user, next }` |
 | POST `/api/auth/logout` | any | — | `{ ok }` |
-| GET `/api/me` · PATCH `/api/me` | any | `{ fullName, upiVpa?, upiPayeeName?, city?, accountLast4? }` | user |
-| GET `/api/listings/nearby` | — | `lat,lng,radiusKm(1–25, default 5),connector?` | `[{ id,title,approxLat,approxLng,distanceKm,pricePerHourPaise,connectorTypes,powerWatts,photoUrl }]` |
+| GET `/api/me` · PATCH `/api/me` | any | `{ fullName, upiVpa?, upiPayeeName?, city? }` | user |
+| GET `/api/listings/nearby` | — | `lat,lng,radiusKm(1–50, default 5),vehicle(CAR\|SCOOTER, required),connector?` | `[{ id,title,city,approxLat,approxLng,distanceKm,pricePerHourPaise,connectorTypes,powerWatts,sockets,ratingAvg,ratingCount,photoUrl }]` (complete listings only) |
+| GET `/api/listings/cities` | — | `vehicle` | `[{ city, listings, lat, lng }]` for the other-city row |
 | GET `/api/listings/:id` | — | — | public detail (approx location only) |
-| GET `/api/listings/:id/slots` | — | `date` | slots (§7.2) |
+| GET `/api/listings/:id/slots` | — | `vehicle` (required), `date?` | slots (§7.2) + `sockets` |
 | GET `/api/geo/search` | any | `q` | Nominatim results (server-side, 1 req/s throttle, 10-min memory cache, `countrycodes=in`) |
 | GET `/api/geo/reverse` | PROVIDER | `lat,lng` | suggested address |
 | GET/POST `/api/provider/listings` | PROVIDER | create body | list / created |
 | PATCH `/api/provider/listings/:id` | PROVIDER (owner) | partial | updated |
-| POST `/api/provider/listings/:id/photos` | PROVIDER | multipart `file` (jpeg/png/webp ≤ 2 MB) | photo |
+| POST `/api/provider/listings/:id/photos` | PROVIDER | multipart `file` (jpeg/png/webp ≤ 5 MB, short side ≥ 720 px) + `kind` (`BUILDING`\|`CHARGER`) | photo |
 | DELETE `/api/provider/listings/:id/photos/:photoId` | PROVIDER | — | ok |
-| POST `/api/bookings` | USER | `{ listingId, startAt, durationMinutes }` | booking (PENDING_PAYMENT) |
+| POST `/api/bookings` | USER | `{ listingId, vehicleType, startAt, durationMinutes }` | booking (PENDING_PAYMENT, socket assigned by the server) |
 | GET `/api/bookings` · GET `/api/bookings/:id` | USER (owner) / PROVIDER (own listing) / DEVELOPER | — | booking; address, lat/lng, access instructions, provider email **only if status ∈ CONFIRMED, COMPLETED** |
 | POST `/api/bookings/:id/utr` | USER (owner) | `{ utr }` | booking |
-| POST `/api/bookings/:id/cancel` | USER (PENDING_PAYMENT) / PROVIDER (CONFIRMED, `{reason}`) | | booking |
+| POST `/api/bookings/:id/cancel` | USER (PENDING_PAYMENT, optional `{reason}`) / PROVIDER (CONFIRMED, `{reason}`) | | booking |
+| POST `/api/bookings/:id/review` | USER (owner, COMPLETED) | `{ rating 1–5, comment? }` | booking |
+| POST `/api/bookings/:id/report` | USER (owner, see §5.1 provider_reports) | `{ reason, details (10–500) }` | booking |
 | GET `/api/provider/bookings` | PROVIDER | `status?` | list |
 | GET `/api/provider/summary` | PROVIDER | — | counts + total confirmed ₹ this month |
 | POST `/api/provider/bookings/:id/confirm-payment` | PROVIDER (owner) | — | booking |
@@ -472,12 +505,14 @@ All JSON. Errors are always `{ "error": { "code": "SLOT_UNAVAILABLE", "message":
 | GET `/api/health` | — | — | `{ db, workerHeartbeatAgeSec, imapLastPollAt }` |
 | GET `/api/dev/status` | DEVELOPER | — | env flags (no secrets), heartbeat, IMAP status, counts |
 | GET `/api/dev/{users,listings,bookings,payments,alerts,emails}` | DEVELOPER | `limit` | latest rows |
-| POST `/api/dev/simulate-alert` | DEVELOPER + `DEV_TOOLS_ENABLED` | `{ utr, amountRupees, providerId, accountLast4? }` | alert + match result |
+| POST `/api/dev/simulate-alert` | DEVELOPER + `DEV_TOOLS_ENABLED` | `{ utr, amountRupees, providerId }` | alert + match result |
+| GET `/api/dev/reports` · POST `/api/dev/reports/:id` | DEVELOPER | `status?, reason?` · `{ status, developerNote? }` | reports · updated report |
+| POST `/api/dev/test-photo` | DEVELOPER + `DEV_TOOLS_ENABLED` | multipart `file` | `{ url, bytes, ms }` (same checks + Storage upload as listing photos) |
 | POST `/api/dev/parse-test` | DEVELOPER | `{ rawText }` | parser output (not saved) |
 | POST `/api/dev/imap-poll-now` · POST `/api/dev/test-email` | DEVELOPER | `{ to }` for test email | ok |
 | POST `/api/dev/seed` · POST `/api/dev/reset` | DEVELOPER + `DEV_TOOLS_ENABLED` | — | ok |
 
-**Error codes:** `VALIDATION_ERROR` 400 · `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 · `NOT_FOUND` 404 · `OTP_INVALID` 400 · `OTP_EXPIRED` 400 · `OTP_TOO_MANY_ATTEMPTS` 429 · `OTP_RATE_LIMITED` 429 · `ROLE_MISMATCH` 409 · `PROFILE_INCOMPLETE` 409 · `SLOT_UNAVAILABLE` 409 · `OUTSIDE_OPEN_HOURS` 400 · `PAYMENT_WINDOW_EXPIRED` 409 · `UTR_INVALID_FORMAT` 400 · `UTR_ALREADY_USED` 409 · `INVALID_TRANSITION` 409 · `TOKEN_INVALID` 400 · `DEV_TOOLS_DISABLED` 403 · `INTERNAL` 500 (never leak stack traces).
+**Error codes:** `VALIDATION_ERROR` 400 · `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 · `NOT_FOUND` 404 · `OTP_INVALID` 400 · `OTP_EXPIRED` 400 · `OTP_TOO_MANY_ATTEMPTS` 429 · `OTP_RATE_LIMITED` 429 · `ROLE_MISMATCH` 409 · `PROFILE_INCOMPLETE` 409 · `SLOT_UNAVAILABLE` 409 · `OUTSIDE_OPEN_HOURS` 400 · `PAYMENT_WINDOW_EXPIRED` 409 · `UTR_INVALID_FORMAT` 400 · `UTR_ALREADY_USED` 409 · `INVALID_TRANSITION` 409 · `TOKEN_INVALID` 400 · `DEV_TOOLS_DISABLED` 403 · `LISTING_VALIDATION` 400 (with `field`) · `LISTING_INCOMPLETE` 409 · `LISTING_DB_TIMEOUT` 503 · `PHOTO_TOO_SMALL` 400 · `PHOTO_TOO_LARGE` 413 · `PHOTO_UPLOAD_FAILED` 502 · `STORAGE_UNAVAILABLE` 503 · `REPORT_NOT_ALLOWED` 409 · `ALREADY_REPORTED` 409 · `INTERNAL` 500 (never leak stack traces).
 
 ---
 
@@ -489,24 +524,27 @@ All JSON. Errors are always `{ "error": { "code": "SLOT_UNAVAILABLE", "message":
 | `/login` | public | Tabs **User** / **Charging Provider** (+ hidden **Developer**), email field → "Send code" |
 | `/login/verify` | public | 6-box OTP input, resend timer, auto-submit on 6th digit |
 | `/onboarding` | logged in | Role-specific profile form |
-| `/search` | public | Leaflet map (pulsing "you" pin, staggered pins) + list cards; filters sheet (radius, connector); "Use my location" (needs HTTPS or localhost) or Nominatim search box (search on submit) |
-| `/listings/[id]` | public | Photos, details, approx area circle, date tabs (7 days), slot grid, duration chips, price → "Book for ₹180" |
-| `/bookings` | USER | My bookings with status chips |
-| `/bookings/[id]` | USER | Status timeline; pay panel (QR, button, copy, countdown); UTR form; "Verifying…" animation; confirmed view (address + map + instructions) |
+| `/search` | public | **Vehicle chooser first (Scooter / Car)**, then Leaflet map (pulsing live "you" pin, staggered pins) + list cards with sockets and rating; filters sheet (radius up to 50 km, connector for cars); "Use my location" (needs HTTPS or localhost, then live updates) or search any city/area; "Travelling? chargers in …" city row |
+| `/listings/[id]` | public | Labelled building/charger photos, sockets, capacity, locality, "About the provider" trust panel + recent reviews, approx area circle, vehicle choice, date tabs (7 days), slot grid, duration chips, price → "Book for ₹X"; incomplete listings show "Not taking bookings right now" |
+| `/bookings` | USER | My bookings with status chips and spot |
+| `/bookings/[id]` | USER | Status timeline; pay panel (QR, button, copy, countdown, payee-name warning + "Name doesn't match? Don't pay — report it"); UTR form; "Verifying…" animation; confirmed view (full address, coordinates, directions, instructions); review form when COMPLETED; subtle "Report a problem" sheet |
 | `/provider` | PROVIDER | Summary counters, **Payments to check**, upcoming bookings |
 | `/provider/profile` | PROVIDER | UPI ID etc. |
-| `/provider/listings`, `/new`, `/[id]/edit` | PROVIDER | 5-step wizard: Details → Location pin → Hours & price → Photos → Review |
+| `/provider/listings`, `/new`, `/[id]/edit?step=N` | PROVIDER | 5-step wizard: Details (sockets, capacity) → Location (pin / GPS / lat-lng + full address) → Hours & price → Photos (building + charger; "Take photo" / "Choose from gallery") → Review. Incomplete listings get an amber "Add address and photos to go live again" banner linking to the first missing step |
 | `/provider/bookings` | PROVIDER | All bookings, filter by status |
 | `/provider/auto-verify` | PROVIDER | Inbox address + Mode A/B/C setup steps + last 5 alerts matched for them |
 | `/a/[token]` | token | Confirm/Reject payment page |
 | `/dev` (+ `/dev/alerts`, `/dev/emails`, `/dev/bookings`, `/dev/simulate`, `/dev/parser`) | DEVELOPER | Console (§12) |
+| `/dev/reports` | DEVELOPER | Provider reports table: status/reason filters, status change, developer note, open-report count per provider |
+| `/dev/diagnostics` | DEVELOPER (hidden, not in the nav) | Phone tests: secure context, UA, viewport, location permission, one-shot fix with exact error code + fix, watchPosition counter, ₹1.00 UPI link test, camera upload through the real photo pipeline, "Copy all results" |
 
 Every page has **loading (skeleton), empty, and error states**.
 
 ---
 
 ## 12. Developer Console (`/dev`)
-- **Status:** DB ok, worker heartbeat age (green < 30 s), IMAP last poll/error, public URL, outbox counts, flags.
+- **Status:** DB ok, worker heartbeat age (green < 30 s), IMAP last poll/error, public URL, outbox counts, row counts including **incomplete listings**, flags.
+- **Reports:** `/dev/reports` (§11). **Diagnostics:** `/dev/diagnostics` (§11).
 - **Tables:** latest 50 rows of users, listings, bookings, payments, bank_alerts, email_outbox (read-only, with JSON viewer).
 - **Bank alerts:** each alert with trust, parse result, match result, and text excerpt. This is where you debug your bank's email format.
 - **Parser tester:** paste an alert's text and see the extracted amount, UTRs, last4, and credit flag.
@@ -548,7 +586,7 @@ Every page has **loading (skeleton), empty, and error states**.
 
 ## 15. Folder Structure
 ```
-jeev/
+plugo/
 ├── PLAYBOOK.md · ARCHITECTURE.md · .env.example · package.json · prisma.config.ts · next.config.ts · tsconfig.json
 ├── prisma/  schema.prisma · migrations/ · seed.ts
 ├── scripts/ tunnel.ts · smoke.ts
@@ -582,5 +620,10 @@ jeev/
 | 8 | Outbox table + worker for email | Requests stay fast; no lost emails if Gmail is slow |
 | 9 | Email OTP, no passwords, no phone | Free, simple, no SMS cost |
 | 10 | Polling instead of SSE/WebSockets | Quick tunnels don't support SSE; polling is simple |
+| 11 | **Per-socket booking** (`vehicle_type` + `socket_no` in the exclusion constraint) | A spot with 2 car sockets and 4 scooter points serves 6 drivers at once, and the DB still makes double booking of one socket impossible; the server picks the first free socket and retries the next on `23P01` |
+| 12 | **Price cap ₹3–₹10/h** (Zod + `price_ck`) | Client requirement: home electricity costs a few rupees per kWh, so caps keep prices fair and predictable for drivers |
+| 13 | **Ratings only from COMPLETED bookings**, one per booking | Every rating comes from a driver who actually booked and paid; fake reviews would need fake paid bookings |
+| 14 | Reports + payee-name check instead of KYC | Trust signals without collecting IDs or handling money; repeated OPEN reports quietly remove the trusted badge |
+| 15 | Incomplete listings hidden, not deleted | Old listings keep their data; one `listingCompleteness()` rule decides what drivers can find and book |
 
-*v1.0 — rewritten for the college demo: single Next.js app on the laptop, Supabase, Gmail-only email, direct UPI with email-based UTR verification.*
+*v1.1 — Phase 12 (client feedback) folded in: Plugo name, scooter/car sockets, full address + photos, ₹3–₹10 pricing, ratings, provider reports, travel search, phone diagnostics.*
