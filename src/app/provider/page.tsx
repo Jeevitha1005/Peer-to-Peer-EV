@@ -1,7 +1,8 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarClock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { CountUp } from "@/components/provider/count-up";
 import { PaymentsToCheck } from "@/components/provider/payments-to-check";
 import { formatINR } from "@/lib/money";
@@ -9,7 +10,7 @@ import { formatSlotRange } from "@/lib/time";
 import { requirePageRole } from "@/server/auth/guards";
 import { listProviderBookings, listUpcomingProviderBookings, providerSummary } from "@/server/bookings/provider";
 
-export const metadata: Metadata = { title: "Dashboard · Plugo" };
+export const metadata: Metadata = { title: "Dashboard · Plugo", description: "Payments to check, upcoming bookings and this month's earnings." };
 
 async function Dashboard() {
   const user = await requirePageRole("PROVIDER");
@@ -30,7 +31,7 @@ async function Dashboard() {
     <>
       <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-xl border bg-card p-5">
+          <div key={s.label} className="rounded-xl border bg-card p-5 shadow-sm">
             <p className="text-sm text-muted-foreground">{s.label}</p>
             <p className="mt-1 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
               <CountUp value={s.value} money={s.money} />
@@ -53,7 +54,13 @@ async function Dashboard() {
           </Link>
         </div>
         {upcoming.length === 0 ? (
-          <p className="mt-4 rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No confirmed bookings coming up.</p>
+          <EmptyState
+            className="mt-4"
+            icon={CalendarClock}
+            title="No confirmed bookings coming up"
+            body="Live listings with clear photos and a full address get booked more. Check yours are complete."
+            action={{ href: "/provider/listings", label: "View your listings" }}
+          />
         ) : (
           <ul className="mt-4 divide-y rounded-xl border bg-card">
             {upcoming.map((b) => (

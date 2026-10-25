@@ -3,29 +3,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { StatusChip } from "@/components/booking/status-chip";
+import { EmptyState } from "@/components/empty-state";
 import { SiteHeader } from "@/components/site-header";
-import { buttonVariants } from "@/components/ui/button";
 import { formatINR } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
-import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { listUserBookings } from "@/server/bookings/service";
 
-export const metadata: Metadata = { title: "My bookings · Plugo" };
+export const metadata: Metadata = { title: "My bookings · Plugo", description: "Your charging bookings, payments and receipts." };
 
 async function MyBookings() {
   const user = await requirePageRole("USER");
   const bookings = await listUserBookings(user.id);
   if (bookings.length === 0) {
     return (
-      <div className="mt-8 flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center">
-        <CalendarX className="size-8 text-subtle" strokeWidth={1.75} />
-        <p className="mt-3 font-medium">No bookings yet</p>
-        <p className="mt-1 text-sm text-muted-foreground">Find a charger near you and book a slot.</p>
-        <Link href="/search" className={cn(buttonVariants(), "bg-brand-gradient mt-5 h-11 px-5")}>
-          Find a charger
-        </Link>
-      </div>
+      <EmptyState
+        className="mt-8"
+        icon={CalendarX}
+        title="No bookings yet"
+        body="Choose scooter or car, find a charger near you or in the city you're visiting, and book a slot."
+        action={{ href: "/search", label: "Find a charger" }}
+      />
     );
   }
   return (
@@ -34,7 +32,7 @@ async function MyBookings() {
         <li key={b.id}>
           <Link
             href={`/bookings/${b.id}`}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 card-hover"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 shadow-sm card-hover"
           >
             <span className="min-w-0">
               <span className="block truncate font-semibold">{b.listingTitle}</span>

@@ -69,7 +69,7 @@ export function PayPanel({ booking, onChange, onExpire, onPayeeMismatch, busy }:
             href={link}
             className="bg-brand-gradient inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg text-base font-medium text-primary-foreground transition-transform duration-150 hover:opacity-95 active:scale-[0.97]"
           >
-            <Smartphone className="size-5" strokeWidth={1.75} /> Pay {amount} with UPI app
+            <Smartphone className="size-5" strokeWidth={1.75} /> Pay {amount} with UPI
           </a>
           <div className="flex items-center gap-2 rounded-lg border p-2 pl-3">
             <span className="min-w-0 flex-1 truncate font-mono text-sm" title={booking.payeeVpa}>

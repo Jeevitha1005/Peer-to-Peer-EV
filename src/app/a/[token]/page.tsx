@@ -6,7 +6,7 @@ import { AuthFormSkeleton, AuthShell } from "@/components/auth/auth-shell";
 import { formatINR } from "@/lib/money";
 import { getActionTokenInfo } from "@/server/payments/service";
 
-export const metadata: Metadata = { title: "Confirm payment · Plugo", robots: { index: false } };
+export const metadata: Metadata = { title: "Confirm payment · Plugo", description: "Confirm or reject a driver's UPI payment from your email link.", robots: { index: false } };
 
 type Params = { params: Promise<{ token: string }> };
 

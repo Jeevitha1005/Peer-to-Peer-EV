@@ -93,7 +93,7 @@ export function ReportSheet({ open, onOpenChange, ...form }: Props) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full gap-0 sm:max-w-md">
-        <SheetHeader className="p-6">
+        <SheetHeader className="p-6 pr-14">
           <SheetTitle>Report a problem</SheetTitle>
           <SheetDescription>The Plugo team reviews every report. The provider is told the reason, not your message.</SheetDescription>
         </SheetHeader>

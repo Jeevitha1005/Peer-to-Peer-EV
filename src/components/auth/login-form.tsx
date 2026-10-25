@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const COPY: Record<RoleName, { title: string; hint: string }> = {
   USER: { title: "Find and book a charger", hint: "We'll email you a 6-digit code. No password needed." },
   PROVIDER: { title: "Share your charger", hint: "Log in to manage your listings and confirm UPI payments." },
-  DEVELOPER: { title: "Developer console", hint: "Only emails listed in DEVELOPER_EMAILS can log in here." },
+  DEVELOPER: { title: "Developer console", hint: "Only approved developer emails can log in here." },
 };
 
 function roleFromParam(as: string | null): RoleName {

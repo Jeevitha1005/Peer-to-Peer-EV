@@ -146,6 +146,18 @@ export async function listCities(vehicle: VehicleType): Promise<CityDto[]> {
     .slice(0, 30);
 }
 
+export type LandingStatsDto = { listings: number; cities: number; bookings: number };
+
+/** Landing counters: live complete listings, the cities they're in, and bookings that were paid (confirmed or completed). */
+export async function getLandingStats(): Promise<LandingStatsDto> {
+  const [rows, bookings] = await Promise.all([
+    db.listing.findMany({ where: { isActive: true }, select: { ...completenessSelect, photos: { select: { kind: true } } } }),
+    db.booking.count({ where: { status: { in: ["CONFIRMED", "COMPLETED"] } } }),
+  ]);
+  const complete = rows.filter((l) => completenessOf(l).complete);
+  return { listings: complete.length, cities: new Set(complete.map((l) => l.city.trim().toLowerCase())).size, bookings };
+}
+
 export type RecentListingDto = { id: string; title: string; city: string; pricePerHourPaise: number; powerWatts: number; photoUrl: string | null };
 
 /** Landing-page marquee: newest live listings, public fields only. */

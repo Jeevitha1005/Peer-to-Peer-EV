@@ -9,7 +9,7 @@ import { requirePageRole } from "@/server/auth/guards";
 import { AppError } from "@/server/errors";
 import { listProviderListings } from "@/server/listings/service";
 
-export const metadata: Metadata = { title: "Your listings · Plugo" };
+export const metadata: Metadata = { title: "Your listings · Plugo", description: "Your chargers on Plugo and whether they are live." };
 
 const addClass = cn(buttonVariants(), "bg-brand-gradient h-11 px-5 transition-transform duration-150 hover:opacity-95 active:scale-[0.97]");
 

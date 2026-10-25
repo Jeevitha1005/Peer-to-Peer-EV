@@ -4,7 +4,7 @@ import { SearchView } from "@/components/search/search-view";
 import { SiteHeader } from "@/components/site-header";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "Find a charger · Plugo" };
+export const metadata: Metadata = { title: "Find a charger · Plugo", description: "Find EV chargers for your scooter or car near you or in another city, and book by the half hour." };
 
 function SearchSkeleton() {
   return (

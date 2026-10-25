@@ -118,7 +118,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border bg-card p-6 shadow-sm sm:p-8">
+      <div className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="font-mono text-sm text-muted-foreground">{booking.reference}</p>
           <StatusChip status={booking.status} />
@@ -225,7 +225,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
         />
       </div>
 
-      <section className="rounded-xl border bg-card p-6">
+      <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
         <h2 className="font-semibold">Timeline</h2>
         <ol className="mt-4 space-y-4 border-l pl-5">
           {booking.events.map((e, i) => (

@@ -5,7 +5,7 @@ import { requirePageRole } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "Diagnostics · Plugo dev" };
+export const metadata: Metadata = { title: "Diagnostics · Plugo dev", description: "Phone checks for location, UPI links and camera uploads." };
 
 /** Hidden phone-test page (not in the dev nav): open /dev/diagnostics on the phone over the tunnel. */
 async function Diagnostics() {

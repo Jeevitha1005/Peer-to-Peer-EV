@@ -34,7 +34,7 @@ const viewportSnapshot = () => `${window.innerWidth}×${window.innerHeight} @${w
 
 function Section({ title, icon: Icon, children }: { title: string; icon: typeof Camera; children: React.ReactNode }) {
   return (
-    <section className="mt-6 rounded-xl border bg-card p-5">
+    <section className="mt-6 rounded-xl border bg-card p-5 shadow-sm">
       <h2 className="flex items-center gap-2 text-xl font-semibold">
         <Icon className="size-5 text-primary" strokeWidth={1.75} /> {title}
       </h2>

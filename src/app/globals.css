@@ -195,7 +195,8 @@
   inset: -3px;
   border-radius: 999px;
   background: var(--primary);
-  animation: you-pulse 1.8s ease-out infinite;
+  /* Pulses a few times to say "this is you", then stays still (no endless loops). */
+  animation: you-pulse 1.8s ease-out 3;
 }
 @keyframes pin-drop {
   from {

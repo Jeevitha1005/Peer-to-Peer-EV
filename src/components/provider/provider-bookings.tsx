@@ -1,8 +1,10 @@
 "use client";
 
+import { CalendarX } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { StatusChip } from "@/components/booking/status-chip";
+import { EmptyState } from "@/components/empty-state";
 import { PaymentActions, ProviderCancel } from "@/components/provider/payment-actions";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -66,6 +68,7 @@ export function ProviderBookings() {
         {failed ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <p className="font-medium">Couldn&apos;t load bookings.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Check your connection, then try again.</p>
             <Button variant="outline" className="mt-3 h-11 px-4" onClick={load}>
               Try again
             </Button>
@@ -77,11 +80,24 @@ export function ProviderBookings() {
             ))}
           </div>
         ) : rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">No bookings{status ? ` with status "${BOOKING_STATUS[status].label}"` : " yet"}.</p>
+          <EmptyState
+            icon={CalendarX}
+            title={status ? `No bookings marked "${BOOKING_STATUS[status].label}"` : "No bookings yet"}
+            body={status ? "Try another filter, or show every booking." : "When drivers book your chargers, their bookings and payments show up here."}
+            action={
+              status ? (
+                <Button variant="outline" className="h-11 px-5" onClick={() => pickStatus(null)}>
+                  Show all bookings
+                </Button>
+              ) : (
+                { href: "/provider/listings", label: "View your listings" }
+              )
+            }
+          />
         ) : (
           <ul className="space-y-3">
             {rows.map((b) => (
-              <li key={b.id} className="rounded-xl border bg-card p-5">
+              <li key={b.id} className="rounded-xl border bg-card p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link href={`/bookings/${b.id}`} className="font-semibold hover:text-primary">

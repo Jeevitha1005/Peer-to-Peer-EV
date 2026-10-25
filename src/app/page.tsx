@@ -1,32 +1,34 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, CalendarClock, IndianRupee, MapPin, PlugZap, ShieldCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, IndianRupee, MapPin, PlugZap, ShieldCheck } from "lucide-react";
 import { Suspense } from "react";
 import { FooterLogo } from "@/components/footer-logo";
+import { LandingStats, LandingStatsSkeleton } from "@/components/landing-stats";
 import { RecentListings, RecentListingsSkeleton } from "@/components/recent-listings";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+export const metadata: Metadata = {
+  title: "Plugo — EV charging for scooters and cars",
+  description: "Charge at a neighbour's plug and pay them directly by UPI. Find chargers for scooters and cars near you or in the city you're visiting, from ₹1.50.",
+};
+
 const steps = [
   {
     icon: MapPin,
-    title: "Find a charger nearby",
-    body: "Open the map and see homes, shops and offices sharing their EV plug or parking spot.",
-  },
-  {
-    icon: CalendarClock,
-    title: "Book a slot",
-    body: "Pick a start time and how long you need, in 30-minute steps. The price updates as you choose.",
+    title: "Find a charger",
+    body: "Choose scooter or car, then search near you or in the city you're travelling to. Only chargers with a free socket for your vehicle show up.",
   },
   {
     icon: IndianRupee,
-    title: "Pay the owner by UPI",
-    body: "Scan the QR or tap the UPI button, then enter the 12-digit UTR from your payment app.",
+    title: "Book and pay by UPI",
+    body: "Pick a 30-minute slot (from ₹1.50), pay the owner's UPI ID directly, and enter the 12-digit UTR from your payment app.",
   },
   {
     icon: BadgeCheck,
-    title: "Get confirmed",
-    body: "Your booking is confirmed once the payment is verified. You'll get the exact address by email.",
+    title: "Get confirmed and charge",
+    body: "Once the payment is verified you get the full address, exact location and directions, by email and in the app.",
   },
 ];
 
@@ -59,7 +61,7 @@ export default function Home() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/search" className={cn(buttonVariants(), "bg-brand-gradient shadow-lg shadow-primary/25 hover:opacity-95", cta)}>
-                  Find a charger near you
+                  Find a charger
                   <ArrowRight className="size-4.5" strokeWidth={1.75} />
                 </Link>
                 <Link href="/login?as=provider" className={cn(buttonVariants({ variant: "outline" }), cta)}>
@@ -110,6 +112,10 @@ export default function Home() {
           </div>
         </section>
 
+        <Suspense fallback={<LandingStatsSkeleton />}>
+          <LandingStats />
+        </Suspense>
+
         <Suspense fallback={<RecentListingsSkeleton />}>
           <RecentListings />
         </Suspense>
@@ -118,12 +124,12 @@ export default function Home() {
         <section id="how-it-works" className="border-t bg-card/50">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <h2 className="text-3xl font-semibold sm:text-4xl">How it works</h2>
-            <p className="mt-3 max-w-xl text-muted-foreground">Four steps from &ldquo;battery low&rdquo; to plugged in.</p>
-            <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mt-3 max-w-xl text-muted-foreground">Three steps from &ldquo;battery low&rdquo; to plugged in.</p>
+            <ol className="mt-10 grid gap-5 md:grid-cols-3">
               {steps.map(({ icon: Icon, title, body }, i) => (
                 <li
                   key={title}
-                  className="rounded-xl border bg-card p-6 card-hover"
+                  className="rounded-xl border bg-card p-5 shadow-sm sm:p-6 card-hover"
                 >
                   <div className="flex items-center justify-between">
                     <span className="grid size-11 place-items-center rounded-lg bg-accent text-accent-foreground">

@@ -8,7 +8,7 @@ import { requirePageRole } from "@/server/auth/guards";
 import { getDevStatus } from "@/server/dev/console";
 import { healthFrom, healthTones, type Tone } from "@/server/health";
 
-export const metadata: Metadata = { title: "Developer console · Plugo" };
+export const metadata: Metadata = { title: "Developer console · Plugo", description: "Live status of the database, worker, Gmail and email outbox." };
 
 function Dot({ tone }: { tone: Tone }) {
   return <span aria-hidden className={cn("inline-block size-2.5 rounded-full", tone === "good" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-error")} />;
@@ -22,7 +22,7 @@ const TONE_CARD: Record<Tone, string> = {
 
 function Card({ title, tone, children }: { title: string; tone?: Tone; children: React.ReactNode }) {
   return (
-    <section className={cn("rounded-xl border bg-card p-5", tone && TONE_CARD[tone])}>
+    <section className={cn("rounded-xl border bg-card p-5 shadow-sm", tone && TONE_CARD[tone])}>
       <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
       <div className="mt-2">{children}</div>
     </section>
@@ -88,7 +88,7 @@ async function Status() {
         </Card>
       </div>
 
-      <section className="mt-6 rounded-xl border bg-card p-5">
+      <section className="mt-6 rounded-xl border bg-card p-5 shadow-sm">
         <h2 className="font-semibold">Actions</h2>
         <div className="mt-3">
           <ActionsPanel defaultEmail={dev.email} />

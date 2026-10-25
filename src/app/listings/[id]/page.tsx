@@ -13,7 +13,7 @@ import { minuteToLabel } from "@/lib/time";
 import { getListingWithProvider } from "@/server/listings/search";
 import { getProviderTrust } from "@/server/listings/trust";
 
-export const metadata: Metadata = { title: "Charger · Plugo" };
+export const metadata: Metadata = { title: "Charger · Plugo", description: "Photos, sockets, price and free slots for this EV charger. Book and pay the owner by UPI." };
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -32,7 +32,7 @@ async function ListingDetail({ params }: Params) {
       {listing.photos.length > 0 ? (
         <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {listing.photos.map((p, i) => (
-            <figure key={p.id} className="relative w-[85%] shrink-0 snap-start overflow-hidden rounded-xl bg-muted sm:w-[calc(50%-4px)] lg:w-[calc(33.333%-6px)]">
+            <figure key={p.id} className="relative w-[85%] shrink-0 snap-start overflow-hidden rounded-xl border bg-muted sm:w-[calc(50%-4px)] lg:w-[calc(33.333%-6px)]">
               {/* eslint-disable-next-line @next/next/no-img-element -- Supabase public URL */}
               <img src={p.url} alt={p.altText} className="aspect-[4/3] size-full object-cover" loading={i < 2 ? "eager" : "lazy"} />
               <figcaption className="absolute bottom-2 left-2 rounded-full bg-card/90 px-2.5 py-1 text-xs font-medium backdrop-blur">

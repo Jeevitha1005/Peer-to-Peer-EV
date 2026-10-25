@@ -12,10 +12,10 @@ function Chip({ l, hidden }: { l: RecentListingDto; hidden?: boolean }) {
       aria-hidden={hidden || undefined}
       className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-3 card-hover"
     >
-      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent text-accent-foreground">
+      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border bg-accent text-accent-foreground">
         {l.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-          <img src={l.photoUrl} alt="" className="size-full object-cover" />
+          <img src={l.photoUrl} alt={`Photo of ${l.title}`} className="size-full object-cover" />
         ) : (
           <Zap className="size-5" strokeWidth={1.75} />
         )}

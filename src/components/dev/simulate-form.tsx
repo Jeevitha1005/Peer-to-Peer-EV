@@ -74,7 +74,7 @@ export function SimulateForm({ providers, pending }: Props) {
 
       <section>
         <h2 className="text-lg font-semibold">Custom alert</h2>
-        <form onSubmit={submit} className="mt-3 space-y-4 rounded-xl border bg-card p-5" noValidate>
+        <form onSubmit={submit} className="mt-3 space-y-4 rounded-xl border bg-card p-5 shadow-sm" noValidate>
           <div className="space-y-2">
             <Label htmlFor="sim-utr">UTR</Label>
             <Input id="sim-utr" inputMode="numeric" maxLength={12} value={form.utr} onChange={(e) => setForm({ ...form, utr: e.target.value.replace(/\D/g, "") })} className="h-11 font-mono" />

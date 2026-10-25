@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Flag } from "lucide-react";
 import { ReportRow } from "@/components/dev/report-row";
+import { EmptyState } from "@/components/empty-state";
 import { REPORT_REASON_LABEL, REPORT_REASONS, REPORT_STATUSES } from "@/lib/constants";
 import { reportListQuerySchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { listReports } from "@/server/reports/service";
 
-export const metadata: Metadata = { title: "Reports · Plugo dev" };
+export const metadata: Metadata = { title: "Reports · Plugo dev", description: "Provider reports filed by drivers." };
 
 type SearchParams = Promise<{ status?: string; reason?: string }>;
 
@@ -53,7 +55,13 @@ async function Reports({ searchParams }: { searchParams: SearchParams }) {
       </div>
 
       {reports.length === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">No reports match these filters.</p>
+        <EmptyState
+          className="mt-6"
+          icon={Flag}
+          title="No reports match these filters"
+          body="Drivers report problems from their booking page. Clear the filters to see every report."
+          action={{ href: "/dev/reports", label: "Clear filters" }}
+        />
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[860px] text-left text-sm">

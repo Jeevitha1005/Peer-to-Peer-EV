@@ -1,9 +1,11 @@
 "use client";
 
+import { BadgeCheck } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { PaymentActions } from "@/components/provider/payment-actions";
 import { formatINR } from "@/lib/money";
 import { formatDateTime, formatSlotRange } from "@/lib/time";
@@ -15,14 +17,21 @@ export function PaymentsToCheck({ items }: { items: ProviderBookingDto[] }) {
   const visible = items.filter((b) => !done.has(b.id));
 
   if (visible.length === 0) {
-    return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No payments waiting for you. New UTRs show up here and in your email.</p>;
+    return (
+      <EmptyState
+        icon={BadgeCheck}
+        title="No payments waiting"
+        body="When a driver enters a UTR, it shows up here and in your email so you can confirm it."
+        action={{ href: "/provider/bookings", label: "View all bookings" }}
+      />
+    );
   }
 
   return (
     <ul className="space-y-3">
       <AnimatePresence initial={false}>
         {visible.map((b) => (
-          <motion.li key={b.id} layout exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} className="rounded-xl border bg-card p-5">
+          <motion.li key={b.id} layout exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25 }} className="rounded-xl border bg-card p-5 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="font-semibold">

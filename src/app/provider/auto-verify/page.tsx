@@ -7,7 +7,7 @@ import { inboxKey, sameInbox } from "@/server/bank-alerts/trust";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "Auto-verify · Plugo" };
+export const metadata: Metadata = { title: "Auto-verify · Plugo", description: "Let Plugo confirm payments automatically from your bank's credit emails." };
 
 async function AutoVerify() {
   const user = await requirePageRole("PROVIDER");
@@ -32,7 +32,7 @@ async function AutoVerify() {
       active: modeA,
       body: modeA
         ? `Active: ${inbox} is set as your own inbox, so your bank's alerts there are trusted for your bookings.`
-        : `For the simplest demo: if ${inbox} is the Gmail that already gets your bank alerts, ask the developer to set INBOX_OWNER_PROVIDER_EMAIL=${user.email}.`,
+        : `Easiest option: if ${inbox} is the Gmail that already gets your bank alerts, ask the Plugo team to link that inbox to your account (${user.email}).`,
     },
     {
       icon: Forward,
@@ -59,7 +59,7 @@ async function AutoVerify() {
       </div>
       <ol className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
         {modes.map(({ icon: Icon, title, body, active }) => (
-          <li key={title} className="rounded-xl border bg-card p-5">
+          <li key={title} className="rounded-xl border bg-card p-5 shadow-sm">
             <div className="flex items-center gap-2">
               <span className="grid size-11 place-items-center rounded-lg bg-accent text-accent-foreground">
                 <Icon className="size-5" strokeWidth={1.75} />

@@ -1,9 +1,8 @@
 import { BadgeCheck, CircleCheck, CircleDashed, ShieldCheck, Star } from "lucide-react";
+import { formatMonthYear, formatShortDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { ProviderTrustDto } from "@/server/listings/trust";
 
-const monthYear = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
 function Stars({ rating, className }: { rating: number; className?: string }) {
   return (
@@ -18,7 +17,7 @@ function Stars({ rating, className }: { rating: number; className?: string }) {
 /** "Can I trust this provider with my money?" — answered with facts Plugo can back up (no KYC). */
 export function TrustPanel({ trust }: { trust: ProviderTrustDto }) {
   return (
-    <section className="rounded-xl border bg-card p-5" aria-labelledby="trust-heading">
+    <section className="rounded-xl border bg-card p-5 shadow-sm" aria-labelledby="trust-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="trust-heading" className="flex items-center gap-2 text-lg font-semibold">
           <ShieldCheck className="size-5 text-primary" strokeWidth={1.75} /> About the provider
@@ -46,7 +45,7 @@ export function TrustPanel({ trust }: { trust: ProviderTrustDto }) {
         </div>
         <div className="rounded-lg bg-muted/60 p-3">
           <dt className="text-xs text-muted-foreground">On Plugo since</dt>
-          <dd className="mt-1 font-heading text-lg font-semibold">{monthYear.format(new Date(trust.memberSince))}</dd>
+          <dd className="mt-1 font-heading text-lg font-semibold">{formatMonthYear(trust.memberSince)}</dd>
           <dd className="text-xs text-muted-foreground">{trust.providerName}</dd>
         </div>
       </dl>
@@ -78,7 +77,7 @@ export function TrustPanel({ trust }: { trust: ProviderTrustDto }) {
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-medium">{r.author}</span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Stars rating={r.rating} /> {shortDate.format(new Date(r.createdAt))}
+                    <Stars rating={r.rating} /> {formatShortDate(r.createdAt)}
                   </span>
                 </div>
                 {r.comment && <p className="mt-1 text-sm text-muted-foreground">{r.comment}</p>}

@@ -35,7 +35,7 @@ export function ParserTester() {
           {pending ? "Parsing…" : "Parse"}
         </Button>
       </div>
-      <div className="rounded-xl border bg-card p-5 text-sm">
+      <div className="rounded-xl border bg-card p-5 shadow-sm text-sm">
         {result ? (
           <dl className="grid gap-3">
             {[

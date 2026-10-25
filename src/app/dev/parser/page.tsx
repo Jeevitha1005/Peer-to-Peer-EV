@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ParserTester } from "@/components/dev/parser-tester";
 
-export const metadata: Metadata = { title: "Parser tester · Plugo dev" };
+export const metadata: Metadata = { title: "Parser tester · Plugo dev", description: "Test how a bank alert email is parsed." };
 
 export default function DevParserPage() {
   return (

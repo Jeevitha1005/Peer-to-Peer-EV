@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageSkeleton } from "@/components/coming-soon";
+import { WizardSkeleton } from "@/components/coming-soon";
 import { ListingWizard } from "@/components/provider/listing-wizard";
 import { requirePageRole } from "@/server/auth/guards";
 import { env } from "@/server/env";
 import { getOwnedListing } from "@/server/listings/service";
 
-export const metadata: Metadata = { title: "Edit listing · Plugo" };
+export const metadata: Metadata = { title: "Edit listing · Plugo", description: "Update your charger's details, address, price and photos." };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> };
 
@@ -32,7 +32,7 @@ export default function EditListingPage(props: Props) {
   return (
     <main className="w-full flex-1 px-4 py-10 sm:px-6">
       <h1 className="mx-auto mb-6 max-w-3xl text-3xl font-semibold">Edit listing</h1>
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<WizardSkeleton />}>
         <EditListing {...props} />
       </Suspense>
     </main>

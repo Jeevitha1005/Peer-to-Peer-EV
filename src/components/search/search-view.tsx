@@ -244,7 +244,7 @@ export function SearchView({ defaultCenter }: Props) {
               <SlidersHorizontal strokeWidth={1.75} /> Filters{filterCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{filterCount}</span>}
             </SheetTrigger>
             <SheetContent side="right" className="p-6">
-              <SheetHeader className="p-0">
+              <SheetHeader className="p-0 pr-12">
                 <SheetTitle>Filters</SheetTitle>
                 <SheetDescription>Results update as you change these.</SheetDescription>
               </SheetHeader>
@@ -360,7 +360,7 @@ export function SearchView({ defaultCenter }: Props) {
                     onFocus={() => setActiveId(r.id)}
                     className={cn("flex gap-4 rounded-xl border bg-card p-3 card-hover", activeId === r.id && "border-primary")}
                   >
-                    <div className="size-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <div className="size-24 shrink-0 overflow-hidden rounded-lg border bg-muted">
                       {r.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
                         <img src={r.photoUrl} alt={`Photo of ${r.title}`} className="size-full object-cover" />

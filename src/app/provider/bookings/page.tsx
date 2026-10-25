@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProviderBookings } from "@/components/provider/provider-bookings";
 
-export const metadata: Metadata = { title: "Bookings · Plugo" };
+export const metadata: Metadata = { title: "Bookings · Plugo", description: "Every booking on your chargers, filtered by status." };
 
 export default function ProviderBookingsPage() {
   return (

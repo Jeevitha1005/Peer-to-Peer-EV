@@ -315,7 +315,7 @@ export function ListingWizard({ listing, initialStep = 0, defaultCenter, default
         <StepIndicator steps={STEPS} current={step} onStepClick={goTo} />
       </div>
 
-      <div className="mt-6 rounded-xl border bg-card p-5 shadow-sm sm:p-8">
+      <div className="mt-6 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
         <AnimatePresence mode="wait" initial={false} custom={direction}>
           <motion.div
             key={step}
@@ -533,7 +533,7 @@ export function ListingWizard({ listing, initialStep = 0, defaultCenter, default
                             <div className="mt-2 flex gap-2">
                               {ofKind.map((p) => (
                                 // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                                <img key={p.id} src={p.url} alt={p.altText} className="size-20 rounded-lg object-cover" />
+                                <img key={p.id} src={p.url} alt={p.altText} className="size-20 rounded-lg border object-cover" />
                               ))}
                             </div>
                           )}

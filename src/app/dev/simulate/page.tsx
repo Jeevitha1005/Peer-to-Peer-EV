@@ -5,7 +5,7 @@ import { requirePageRole } from "@/server/auth/guards";
 import { db } from "@/server/db";
 import { env } from "@/server/env";
 
-export const metadata: Metadata = { title: "Simulate bank alert · Plugo dev" };
+export const metadata: Metadata = { title: "Simulate bank alert · Plugo dev", description: "Simulate a bank credit alert to test auto-verify." };
 
 async function Simulator() {
   await requirePageRole("DEVELOPER");

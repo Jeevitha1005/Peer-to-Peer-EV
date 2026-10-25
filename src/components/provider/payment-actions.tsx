@@ -50,7 +50,7 @@ export function PaymentActions({ bookingId, amountPaise, onDone }: { bookingId: 
         <FormError message={error} />
         <div className="flex flex-wrap gap-2">
           <Button variant="destructive" className="h-11 px-4" disabled={pending || reason.trim().length < 3} onClick={() => act("reject")}>
-            {pending ? "Saving…" : "Confirm: not received"}
+            {pending ? "Saving…" : "Not received — tell the driver"}
           </Button>
           <Button variant="ghost" className="h-11 px-4" disabled={pending} onClick={() => setRejecting(false)}>
             Back
@@ -68,7 +68,7 @@ export function PaymentActions({ bookingId, amountPaise, onDone }: { bookingId: 
           {pending ? "Confirming…" : "Payment received — allow booking"}
         </Button>
         <Button variant="outline" className="h-11 px-4" disabled={pending} onClick={() => setRejecting(true)}>
-          Not received
+          Payment not received
         </Button>
       </div>
     </div>

@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { MailSearch } from "lucide-react";
 import { AlertCard } from "@/components/dev/alert-card";
+import { EmptyState } from "@/components/empty-state";
 import { requirePageRole } from "@/server/auth/guards";
 import { db } from "@/server/db";
 
-export const metadata: Metadata = { title: "Bank alerts · Plugo dev" };
+export const metadata: Metadata = { title: "Bank alerts · Plugo dev", description: "Bank alert emails read by Plugo, with trust and match results." };
 
 async function Alerts() {
   await requirePageRole("DEVELOPER");
   const alerts = await db.bankAlert.findMany({ orderBy: { createdAt: "desc" }, take: 50 });
   if (alerts.length === 0) {
     return (
-      <p className="mt-8 rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-        No alerts yet. The worker reads Gmail every IMAP_POLL_SECONDS, or try the simulator.
-      </p>
+      <EmptyState
+        className="mt-8"
+        icon={MailSearch}
+        title="No bank alerts yet"
+        body="The worker reads Gmail every IMAP_POLL_SECONDS. To test auto-verify without real money, simulate a matching alert."
+        action={{ href: "/dev/simulate", label: "Simulate an alert" }}
+      />
     );
   }
   return (
