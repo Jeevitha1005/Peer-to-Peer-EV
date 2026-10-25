@@ -4,7 +4,7 @@ import { seedDemoData } from "@/server/dev/seed";
 
 seedDemoData()
   .then((r) => {
-    console.log(`seed.done developer=${r.developerId} user=${r.userId ?? "(skipped)"} provider=${r.providerId} listings=${r.listings}`);
+    console.log(`seed.done listings=${r.listings} completed_bookings=${r.completedBookings} payments_to_check=${r.pendingVerification}`);
     for (const w of r.warnings) console.warn(`seed.warning ${w}`);
   })
   .catch((err: unknown) => {

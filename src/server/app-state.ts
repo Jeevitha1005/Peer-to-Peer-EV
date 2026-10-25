@@ -8,7 +8,8 @@ export type AppStateKey =
   | "imap_last_poll_at"
   | "imap_last_error"
   | "worker_heartbeat_at"
-  | "imap_poll_now";
+  | "imap_poll_now"
+  | "demo_seeded_at";
 
 export async function getAppState(key: AppStateKey): Promise<Prisma.JsonValue | null> {
   const row = await db.appState.findUnique({ where: { key } });

@@ -107,11 +107,11 @@ export async function listDevTable(table: DevTable, limit = 50): Promise<Record<
   }
 }
 
-/** Deletes bookings, payments, alerts, outbox (and their events/action tokens). Keeps users and listings. */
+/** Deletes bookings, payments, alerts, reports, reviews, outbox (and their events/action tokens). Keeps users and listings. */
 export async function resetDemoData(developerId: string): Promise<void> {
   assertDevTools();
   // TRUNCATE skips the row-level append-only trigger on booking_events, which is what a demo reset needs.
-  await db.$executeRaw`TRUNCATE TABLE booking_events, action_tokens, email_outbox, payments, bank_alerts, bookings`;
+  await db.$executeRaw`TRUNCATE TABLE reviews, provider_reports, booking_events, action_tokens, email_outbox, payments, bank_alerts, bookings`;
   log.info("dev.reset", { developerId });
 }
 

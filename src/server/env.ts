@@ -52,9 +52,16 @@ const schema = z.object({
   // Seed
   SEED_CENTER_LAT: z.coerce.number().min(-90).max(90),
   SEED_CENTER_LNG: z.coerce.number().min(-180).max(180),
+  // Demo accounts: 2 drivers + 3 providers (one role per email; +aliases of one Gmail work well).
   SEED_USER_EMAIL: z.email(),
+  SEED_USER2_EMAIL: z.email(),
   SEED_PROVIDER_EMAIL: z.email(),
+  SEED_PROVIDER2_EMAIL: z.email(),
+  SEED_PROVIDER3_EMAIL: z.email(),
+  // Every demo provider is paid at this one UPI ID (yours), so a real test payment never reaches a stranger.
   SEED_PROVIDER_UPI: z.string().regex(/^[\w.-]+@[\w.-]+$/, "must look like name@bank"),
+  /** The name your UPI app shows for SEED_PROVIDER_UPI, so the "check the name" warning matches on demo day. */
+  SEED_PROVIDER_UPI_NAME: z.string().trim().min(2).max(80).default("Demo Provider"),
 });
 
 export type Env = z.infer<typeof schema>;

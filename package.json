@@ -16,6 +16,8 @@
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
     "doctor": "tsx scripts/doctor.ts",
+    "demo:reset": "tsx scripts/demo-reset.ts",
+    "demo:check": "tsx scripts/demo-check.ts",
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:generate": "prisma generate",
     "db:seed": "prisma db seed",
