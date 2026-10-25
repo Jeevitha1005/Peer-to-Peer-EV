@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { isDbUnavailable } from "@/server/db-errors";
 import { AppError, type ErrorCode } from "@/server/errors";
 import { log } from "@/server/log";
 
@@ -43,6 +44,10 @@ export function handle<Ctx = unknown>(fn: (req: NextRequest, ctx: Ctx) => Promis
       if (err instanceof SyntaxError) return errorJson("VALIDATION_ERROR", "The request body must be valid JSON.", 400);
       // Rethrow Next's redirect/notFound signals untouched.
       if (err instanceof Error && "digest" in err) throw err;
+      if (isDbUnavailable(err)) {
+        log.error("http.db_unavailable", { path: req.nextUrl.pathname });
+        return errorJson("SERVICE_UNAVAILABLE", "Can't reach the database right now. Try again in a moment.", 503);
+      }
       log.error("http.unhandled", { path: req.nextUrl.pathname, error: err instanceof Error ? err.message : String(err) });
       return errorJson("INTERNAL", "Something went wrong on our side. Please try again.", 500);
     }

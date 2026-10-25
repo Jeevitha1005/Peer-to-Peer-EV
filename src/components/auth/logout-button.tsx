@@ -3,9 +3,8 @@
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 
 /** compact: icon only on phones, text from sm up. */
 export function LogoutButton({ className, compact = false }: { className?: string; compact?: boolean }) {
@@ -19,7 +18,7 @@ export function LogoutButton({ className, compact = false }: { className?: strin
       router.replace("/");
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Couldn't log out. Try again.");
+      toastApiError(err, "Couldn't log out. Try again.");
       setPending(false);
     }
   }

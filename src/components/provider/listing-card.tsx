@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 import { CONNECTOR_LABEL, formatWatts, socketSummary } from "@/lib/constants";
 import { formatINR } from "@/lib/money";
 import { minuteToLabel } from "@/lib/time";
@@ -26,7 +26,7 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
       toast.success(next ? "Listing is visible in search." : "Listing hidden from search.");
     } catch (err) {
       setActive(!next);
-      toast.error(err instanceof ApiError ? err.message : "Couldn't update the listing. Try again.");
+      toastApiError(err, "Couldn't update the listing. Try again.");
     } finally {
       setPending(false);
     }

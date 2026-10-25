@@ -10,7 +10,22 @@ import { env } from "@/server/env";
 import { log } from "@/server/log";
 
 const FIRST_RUN_DAYS = 2;
-const MAX_PER_POLL = 200;
+/** Never download more than this per poll; the rest is picked up on the next poll (imap_last_uid moves forward). */
+const MAX_PER_POLL = 50;
+
+/** What a developer (and /dev status) should read in app_state.imap_last_error. */
+export function imapErrorMessage(err: unknown): string {
+  const e = (err ?? {}) as { authenticationFailed?: boolean; code?: string; responseText?: string; message?: string; name?: string };
+  const text = `${e.name ?? ""} ${e.code ?? ""} ${e.responseText ?? ""} ${e.message ?? ""}`;
+  if (e.authenticationFailed || /AUTHENTICATIONFAILED|Invalid credentials|Application-specific password/i.test(text)) {
+    return "Gmail login failed — check app password";
+  }
+  if (/AbortError|aborted/i.test(text)) return "IMAP poll took longer than 60 s and was stopped — will retry";
+  if (/ENOTFOUND|EAI_AGAIN/.test(text)) return "Can't reach Gmail — check the internet connection";
+  if (/ETIMEDOUT|timeout|timed out/i.test(text)) return "Gmail IMAP timed out — the network may block port 993; try a mobile hotspot";
+  if (/ECONNRESET|ECONNREFUSED|EPIPE|NoConnection|Connection not available|closed/i.test(text)) return "Lost the connection to Gmail — retrying";
+  return `Gmail IMAP error: ${(e.message ?? "unknown").split("\n")[0]!.slice(0, 120)}`;
+}
 
 /** First header line with this key (top = added last = Gmail's own), value only, unfolded. */
 function topHeader(lines: readonly { key: string; line: string }[], key: string): string | null {
@@ -77,58 +92,70 @@ async function storeMessage(uid: number, source: Buffer, internalDate: Date | nu
   await matchAlert(alert.id);
 }
 
-/** One poll: fetch new messages since imap_last_uid, store + match each. Never throws (errors go to app_state). */
-export async function pollInbox(): Promise<{ fetched: number }> {
+/**
+ * One poll: fetch up to MAX_PER_POLL new messages since imap_last_uid, store + match each.
+ * Never throws: errors go to app_state.imap_last_error as a human message and `ok: false` tells the worker to back off.
+ * `signal` (the worker's 60 s limit or shutdown) closes the connection mid-poll.
+ */
+export async function pollInbox(signal?: AbortSignal): Promise<{ ok: boolean; fetched: number; error?: string }> {
   const client = new ImapFlow({
     host: "imap.gmail.com",
     port: 993,
     secure: true,
     auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
     logger: false,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 60_000,
   });
+  const onAbort = () => client.close();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  // Without a listener an "error" event (e.g. socket reset) would crash the worker.
+  client.on("error", (err: unknown) => log.warn("imap.client_error", { message: imapErrorMessage(err) }));
   let fetched = 0;
   try {
     await client.connect();
     const lock = await client.getMailboxLock("INBOX");
     try {
       const lastUid = Number(await getAppState("imap_last_uid")) || 0;
-      const query = { uid: true, source: true, internalDate: true } as const;
-      const messages: { uid: number; source: Buffer; internalDate: Date | null }[] = [];
-      const iterator = lastUid
-        ? client.fetch(`${lastUid + 1}:*`, query, { uid: true })
-        : client.fetch({ since: new Date(Date.now() - FIRST_RUN_DAYS * 24 * 60 * 60_000) }, query);
-      for await (const msg of iterator) {
-        // "N:*" returns the newest message even when it's older than N, so filter again.
-        if (msg.uid > lastUid && msg.source) {
-          messages.push({ uid: msg.uid, source: msg.source, internalDate: msg.internalDate ? new Date(msg.internalDate) : null });
-        }
-      }
-      messages.sort((a, b) => a.uid - b.uid);
+      // Ask for UIDs first, then download only the oldest MAX_PER_POLL of them.
+      const found = lastUid
+        ? await client.search({ uid: `${lastUid + 1}:*` }, { uid: true })
+        : await client.search({ since: new Date(Date.now() - FIRST_RUN_DAYS * 24 * 60 * 60_000) }, { uid: true });
+      // "N:*" returns the newest message even when it's older than N, so filter again.
+      const uids = (found || []).filter((uid) => uid > lastUid).sort((a, b) => a - b).slice(0, MAX_PER_POLL);
 
       let maxUid = lastUid;
-      for (const m of messages.slice(0, MAX_PER_POLL)) {
-        try {
-          await storeMessage(m.uid, m.source, m.internalDate);
-        } catch (err) {
-          log.warn("bank_alert.message_failed", { uid: m.uid, error: err instanceof Error ? err.message : String(err) });
+      if (uids.length > 0) {
+        const query = { uid: true, source: true, internalDate: true } as const;
+        for await (const msg of client.fetch(uids.join(","), query, { uid: true })) {
+          if (signal?.aborted) break;
+          // One bad email (parse error, odd encoding) is logged and skipped; it never stops the batch.
+          try {
+            if (msg.source) await storeMessage(msg.uid, msg.source, msg.internalDate ? new Date(msg.internalDate) : null);
+          } catch (err) {
+            log.warn("bank_alert.message_failed", { uid: msg.uid, error: (err instanceof Error ? err.message : String(err)).slice(0, 200) });
+          }
+          maxUid = Math.max(maxUid, msg.uid);
+          fetched++;
         }
-        maxUid = Math.max(maxUid, m.uid);
-        fetched++;
       }
-      await setAppState("imap_last_uid", maxUid);
+      if (maxUid > lastUid) await setAppState("imap_last_uid", maxUid);
     } finally {
       lock.release();
     }
     await setAppState("imap_last_poll_at", new Date().toISOString());
     await setAppState("imap_last_error", "");
+    if (fetched) log.info("imap.polled", { fetched });
+    return { ok: true, fetched };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    log.warn("imap.poll_failed", { error: message });
+    const message = imapErrorMessage(signal?.aborted ? { name: "AbortError" } : err);
+    log.warn("imap.poll_failed", { message, code: (err as { code?: string } | null)?.code ?? null });
     await setAppState("imap_last_poll_at", new Date().toISOString()).catch(() => undefined);
-    await setAppState("imap_last_error", message.slice(0, 500)).catch(() => undefined);
+    await setAppState("imap_last_error", message).catch(() => undefined);
+    return { ok: false, fetched, error: message };
   } finally {
-    await client.logout().catch(() => undefined);
+    signal?.removeEventListener("abort", onAbort);
+    await client.logout().catch(() => client.close());
   }
-  if (fetched) log.info("imap.polled", { fetched });
-  return { fetched };
 }

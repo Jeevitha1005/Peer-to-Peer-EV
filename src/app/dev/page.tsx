@@ -6,16 +6,23 @@ import { formatDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { requirePageRole } from "@/server/auth/guards";
 import { getDevStatus } from "@/server/dev/console";
+import { healthFrom, healthTones, type Tone } from "@/server/health";
 
 export const metadata: Metadata = { title: "Developer console · Plugo" };
 
-function Dot({ tone }: { tone: "good" | "warn" | "bad" }) {
+function Dot({ tone }: { tone: Tone }) {
   return <span aria-hidden className={cn("inline-block size-2.5 rounded-full", tone === "good" ? "bg-success" : tone === "warn" ? "bg-warning" : "bg-error")} />;
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+const TONE_CARD: Record<Tone, string> = {
+  good: "border-success/40 bg-success/5",
+  warn: "border-warning/50 bg-warning/10",
+  bad: "border-error/50 bg-error/10",
+};
+
+function Card({ title, tone, children }: { title: string; tone?: Tone; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-5">
+    <section className={cn("rounded-xl border bg-card p-5", tone && TONE_CARD[tone])}>
       <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
       <div className="mt-2">{children}</div>
     </section>
@@ -25,36 +32,39 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 async function Status() {
   const dev = await requirePageRole("DEVELOPER");
   const s = await getDevStatus();
-  const age = s.worker.ageSec;
-  const workerTone = age === null ? "bad" : age < 30 ? "good" : age < 120 ? "warn" : "bad";
+  // Same summary and thresholds as GET /api/health.
+  const h = healthFrom(s);
+  const tone = healthTones(h);
+  const age = h.worker.heartbeatAgeSec;
 
   return (
     <>
       <AutoRefresh seconds={10} />
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="Database">
+        <Card title="Database" tone={tone.db}>
           <p className="flex items-center gap-2 font-semibold">
-            <Dot tone={s.db.ok ? "good" : "bad"} /> {s.db.ok ? `OK · ${s.db.ms} ms` : "Unreachable"}
+            <Dot tone={tone.db} /> {s.db.ok ? `OK · ${s.db.ms} ms` : "Unreachable"}
           </p>
           {s.db.error && <p className="mt-1 text-xs break-words text-error">{s.db.error}</p>}
         </Card>
-        <Card title="Worker heartbeat">
+        <Card title="Worker heartbeat" tone={tone.worker}>
           <p className="flex items-center gap-2 font-semibold">
-            <Dot tone={workerTone} /> {age === null ? "Never seen" : `${age}s ago`}
+            <Dot tone={tone.worker} /> {age === null ? "Never seen" : `${age}s ago`}
           </p>
-          {workerTone !== "good" && <p className="mt-1 text-xs text-muted-foreground">Start it with pnpm dev or pnpm worker.</p>}
+          {tone.worker !== "good" && <p className="mt-1 text-xs text-muted-foreground">Start it with pnpm dev or pnpm worker.</p>}
         </Card>
-        <Card title="Gmail IMAP">
+        <Card title="Gmail IMAP" tone={tone.imap}>
           <p className="flex items-center gap-2 font-semibold">
-            <Dot tone={s.imap.lastError ? "bad" : s.imap.lastPollAt ? "good" : "warn"} />
-            {s.imap.lastPollAt ? formatDateTime(s.imap.lastPollAt) : "Not polled yet"}
+            <Dot tone={tone.imap} />
+            {h.imap.lastPollAt ? formatDateTime(h.imap.lastPollAt) : "Not polled yet"}
           </p>
-          {s.imap.lastError && <p className="mt-1 text-xs break-words text-error">{s.imap.lastError}</p>}
+          {h.imap.lastError && <p className="mt-1 text-xs break-words text-error">{h.imap.lastError}</p>}
           {s.imap.pollRequested && <p className="mt-1 text-xs text-muted-foreground">Poll requested…</p>}
         </Card>
-        <Card title="Email outbox">
-          <p className="font-semibold tabular-nums">
-            {s.outbox.PENDING} pending · {s.outbox.SENT} sent · <span className={s.outbox.FAILED ? "text-error" : ""}>{s.outbox.FAILED} failed</span>
+        <Card title="Email outbox" tone={tone.outbox}>
+          <p className="flex items-center gap-2 font-semibold tabular-nums">
+            <Dot tone={tone.outbox} /> {h.outbox.pending} pending · {s.outbox.SENT} sent ·{" "}
+            <span className={h.outbox.failed ? "text-error" : ""}>{h.outbox.failed} failed</span>
           </p>
         </Card>
       </div>

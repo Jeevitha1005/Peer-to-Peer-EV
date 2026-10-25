@@ -11,13 +11,15 @@ import { StatusChip } from "@/components/booking/status-chip";
 import { VerifyingPanel } from "@/components/booking/verifying-panel";
 import { PaymentActions, ProviderCancel } from "@/components/provider/payment-actions";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 import { BOOKING_STATUS, PAYEE_MISMATCH_CANCEL_REASON, REPORT_REASON_LABEL, REPORT_STATUS_LABEL, type ReportReasonName } from "@/lib/constants";
 import { formatINR } from "@/lib/money";
 import { formatDateTime, formatDuration, formatSlotRange } from "@/lib/time";
 import type { BookingViewDto } from "@/server/bookings/service";
 
 const POLL_MS = 5000;
+const SLOW_POLL_MS = 15_000;
+const SLOW_AFTER_MS = 10 * 60_000;
 const LIVE = new Set(["PENDING_PAYMENT", "PENDING_VERIFICATION"]);
 
 const ENDED_COPY: Partial<Record<BookingViewDto["status"], string>> = {
@@ -46,10 +48,34 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
     }
   }, [apply, booking.id]);
 
+  // Poll every 5 s while the tab is visible; pause when hidden, refresh at once on return; after 10 min slow to 15 s.
+  const openedAt = useRef<number | null>(null);
   useEffect(() => {
     if (!LIVE.has(booking.status)) return;
-    const t = setInterval(refresh, POLL_MS);
-    return () => clearInterval(t);
+    openedAt.current ??= Date.now();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (document.visibilityState !== "visible") return;
+      const slow = Date.now() - (openedAt.current ?? Date.now()) > SLOW_AFTER_MS;
+      timer = setTimeout(async () => {
+        await refresh();
+        schedule();
+      }, slow ? SLOW_POLL_MS : POLL_MS);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+      schedule();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, [booking.status, refresh]);
 
   async function cancelUnpaid() {
@@ -58,7 +84,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
       apply(await api<BookingViewDto>(`/api/bookings/${booking.id}/cancel`, { body: {} }));
       toast.success("Booking cancelled.");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Couldn't cancel. Please try again.");
+      toastApiError(err, "Couldn't cancel. Please try again.");
     } finally {
       setCancelling(false);
     }
@@ -76,7 +102,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
       setReportReason("PAYEE_NAME_MISMATCH");
       setReportOpen(true);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Couldn't cancel. Please try again.");
+      toastApiError(err, "Couldn't cancel. Please try again.");
     } finally {
       setCancelling(false);
     }

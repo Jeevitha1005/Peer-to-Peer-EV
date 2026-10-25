@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 
 type Action = "poll" | "email" | "seed" | "reset";
 
@@ -36,7 +36,7 @@ export function ActionsPanel({ defaultEmail }: { defaultEmail: string }) {
       }
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "That didn't work. Check the server log.");
+      toastApiError(err, "That didn't work. Check the server log.");
     } finally {
       setBusy(null);
     }

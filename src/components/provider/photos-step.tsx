@@ -2,10 +2,9 @@
 
 import { Building2, Camera, ImagePlus, PlugZap, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { FormError } from "@/components/auth/form-error";
 import { Button } from "@/components/ui/button";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, toastApiError } from "@/lib/api";
 import { MAX_PHOTOS_PER_KIND, PHOTO_KIND_LABEL, PHOTO_KINDS, PHOTO_TYPES, type PhotoKindName } from "@/lib/constants";
 import { prepareListingPhoto, uploadPreparedPhoto } from "@/lib/photo-prepare";
 import type { PhotoDto } from "@/server/listings/service";
@@ -58,7 +57,7 @@ export function PhotosStep({ listingId, photos, onChange }: Props) {
       await api(`/api/provider/listings/${listingId}/photos/${photo.id}`, { method: "DELETE" });
       onChange(photos.filter((p) => p.id !== photo.id));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Couldn't remove the photo. Try again.");
+      toastApiError(err, "Couldn't remove the photo. Try again.");
     } finally {
       setRemoving(null);
     }

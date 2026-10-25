@@ -1,8 +1,8 @@
-import { getDevStatus } from "@/server/dev/console";
+import { getHealth } from "@/server/health";
 import { handle, json } from "@/server/http";
 
-// Public, no secrets: is the DB reachable, is the worker alive, when did IMAP last run.
+// Public, no secrets: { db, worker: { heartbeatAgeSec, ok }, imap: { lastPollAt, lastError }, outbox: { pending, failed } }.
 export const GET = handle(async () => {
-  const s = await getDevStatus();
-  return json({ db: s.db.ok, workerHeartbeatAgeSec: s.worker.ageSec, imapLastPollAt: s.imap.lastPollAt }, { status: s.db.ok ? 200 : 503 });
+  const health = await getHealth();
+  return json(health, { status: health.db ? 200 : 503 });
 });

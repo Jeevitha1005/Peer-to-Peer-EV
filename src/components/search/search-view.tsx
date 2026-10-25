@@ -9,7 +9,7 @@ import { MapView, type MapPin as Pin } from "@/components/map";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 import {
   CONNECTOR_LABEL,
   CONNECTOR_TYPES,
@@ -112,11 +112,9 @@ export function SearchView({ defaultCenter }: Props) {
     const ctrl = new AbortController();
     const q = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radiusKm: String(radiusKm), vehicle });
     if (connector) q.set("connector", connector);
-    fetch(`/api/listings/nearby?${q}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        setAnswer({ key: requestKey, ok: true, items: (await res.json()) as NearbyListingDto[] });
-      })
+    // Same helper as everywhere else: 15 s timeout and one automatic retry; aborted when the query changes.
+    api<NearbyListingDto[]>(`/api/listings/nearby?${q}`, { signal: ctrl.signal })
+      .then((items) => setAnswer({ key: requestKey, ok: true, items }))
       .catch((err: unknown) => {
         if (!ctrl.signal.aborted) {
           console.warn("search failed", err);
@@ -185,7 +183,7 @@ export function SearchView({ defaultCenter }: Props) {
       }
       goTo(first.lat, first.lng, first.label.split(",").slice(0, 2).join(","), Math.max(radiusKm, 10));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Search failed. Try again.");
+      toastApiError(err, "Search failed. Try again.");
     } finally {
       setSearching(false);
     }

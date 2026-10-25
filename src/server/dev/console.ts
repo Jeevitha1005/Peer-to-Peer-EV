@@ -22,7 +22,7 @@ export type DevStatus = {
   worker: { heartbeatAt: string | null; ageSec: number | null };
   imap: { lastPollAt: string | null; lastError: string | null; pollRequested: boolean };
   publicBaseUrl: string;
-  outbox: { PENDING: number; SENT: number; FAILED: number };
+  outbox: { PENDING: number; PROCESSING: number; SENT: number; FAILED: number };
   counts: { users: number; listings: number; incompleteListings: number; bookings: number; alerts: number };
   flags: Record<string, string | number | boolean>;
 };
@@ -47,7 +47,7 @@ export async function getDevStatus(): Promise<DevStatus> {
       worker: { heartbeatAt: null, ageSec: null },
       imap: { lastPollAt: null, lastError: null, pollRequested: false },
       publicBaseUrl: env.APP_BASE_URL,
-      outbox: { PENDING: 0, SENT: 0, FAILED: 0 },
+      outbox: { PENDING: 0, PROCESSING: 0, SENT: 0, FAILED: 0 },
       counts: { users: 0, listings: 0, incompleteListings: 0, bookings: 0, alerts: 0 },
       flags,
     };
@@ -66,7 +66,7 @@ export async function getDevStatus(): Promise<DevStatus> {
     db.bankAlert.count(),
   ]);
   const heartbeatAt = asDate(heartbeat);
-  const outbox = { PENDING: 0, SENT: 0, FAILED: 0 };
+  const outbox = { PENDING: 0, PROCESSING: 0, SENT: 0, FAILED: 0 };
   for (const r of outboxRows) outbox[r.status] = r._count._all;
   return {
     db: { ok: true, ms, error: null },

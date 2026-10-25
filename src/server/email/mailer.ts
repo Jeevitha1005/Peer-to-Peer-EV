@@ -9,6 +9,10 @@ function getTransport(): Transporter {
     port: 465,
     secure: true,
     auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
+    // Fail within seconds on a blocked port or dead Wi-Fi instead of nodemailer's multi-minute defaults.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 20_000,
   });
   return transport;
 }
@@ -21,4 +25,15 @@ export async function sendMail(msg: MailMessage): Promise<void> {
     from: { name: env.MAIL_FROM_NAME, address: env.GMAIL_USER },
     ...msg,
   });
+}
+
+/** SMTP login check without sending anything (pnpm doctor). */
+export async function verifyMail(): Promise<void> {
+  await getTransport().verify();
+}
+
+/** Gmail's "slow down" replies: 421 (try again later) and 454 (temporary auth/rate limit). */
+export function isSmtpRateLimit(err: unknown): boolean {
+  const code = (err as { responseCode?: unknown } | null)?.responseCode;
+  return code === 421 || code === 454;
 }

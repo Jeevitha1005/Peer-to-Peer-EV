@@ -135,6 +135,7 @@ enum EmailTemplate {
 
 enum EmailStatus {
   PENDING
+  PROCESSING
   SENT
   FAILED
 
@@ -405,6 +406,8 @@ model EmailOutbox {
   nextAttemptAt DateTime      @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
   lastError     String?       @map("last_error")
   sentAt        DateTime?     @map("sent_at") @db.Timestamptz(6)
+  /// Set when the worker claims the row (status PROCESSING); rows stuck > 5 min go back to PENDING.
+  lockedAt      DateTime?     @map("locked_at") @db.Timestamptz(6)
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)

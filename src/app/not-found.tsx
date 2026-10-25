@@ -1,5 +1,6 @@
 import { MapPinOff } from "lucide-react";
 import Link from "next/link";
+import { RetryButton } from "@/components/retry-button";
 import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,13 +16,14 @@ export default function NotFound() {
         <h1 className="mt-5 text-2xl font-semibold">We couldn&apos;t find that page</h1>
         <p className="mt-2 text-muted-foreground">The link may be old, or the charger or booking was removed.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Link href="/search" className={cn(buttonVariants(), "bg-brand-gradient")}>
-            Find a charger
-          </Link>
+          <RetryButton />
           <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
             Go home
           </Link>
         </div>
+        <Link href="/search" className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary">
+          Find a charger instead
+        </Link>
       </main>
     </>
   );

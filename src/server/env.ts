@@ -20,6 +20,8 @@ const schema = z.object({
 
   // Supabase
   DATABASE_URL: z.string().startsWith("postgres", "must be a postgresql:// URL"),
+  // Connections per process: the web app uses 5, the worker sets 3 (src/worker/pool.ts) — 8 of the pooler's 15.
+  DB_POOL_MAX: int.min(1).max(15).default(5),
   SUPABASE_URL: z.url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
   SUPABASE_PHOTO_BUCKET: z.string().min(1).default("listing-photos"),

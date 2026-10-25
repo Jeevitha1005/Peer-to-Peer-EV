@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { api, ApiError } from "@/lib/api";
+import { api, toastApiError } from "@/lib/api";
 import { REPORT_REASON_LABEL, REPORT_STATUSES, type ReportStatusName } from "@/lib/constants";
 import { formatDateTime } from "@/lib/time";
 import type { DevReportDto } from "@/server/reports/service";
@@ -27,7 +27,7 @@ export function ReportRow({ report }: { report: DevReportDto }) {
       toast.success("Report updated.");
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Couldn't update the report.");
+      toastApiError(err, "Couldn't update the report.");
     } finally {
       setSaving(false);
     }
