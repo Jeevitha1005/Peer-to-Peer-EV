@@ -3,12 +3,20 @@ import { redirect } from "next/navigation";
 import type { Role, User } from "@/generated/prisma/client";
 import { needsOnboarding, ROLE_HOME } from "@/lib/constants";
 import { getSession } from "@/server/auth/session";
+import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
+
+/**
+ * A DEVELOPER account only counts while its email is still in DEVELOPER_EMAILS — re-checked on every request,
+ * so removing an address from .env (and restarting) locks that account out of /dev and /api/dev at once.
+ */
+const developerRevoked = (user: User) => user.role === "DEVELOPER" && !env.DEVELOPER_EMAILS.includes(user.email.toLowerCase());
 
 /** For route handlers: throws UNAUTHENTICATED / FORBIDDEN. No roles = any logged-in user. */
 export async function requireRole(...roles: Role[]): Promise<User> {
   const session = await getSession();
   if (!session) throw new AppError("UNAUTHENTICATED", "Please log in first.");
+  if (developerRevoked(session.user)) throw new AppError("FORBIDDEN", "This account is no longer allowed to use the Developer console.");
   if (roles.length && !roles.includes(session.user.role)) {
     throw new AppError("FORBIDDEN", "You don't have access to this.");
   }
@@ -18,7 +26,7 @@ export async function requireRole(...roles: Role[]): Promise<User> {
 /** For layouts/pages: redirects instead of throwing, and sends incomplete profiles to onboarding. */
 export async function requirePageRole(...roles: Role[]): Promise<User> {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session || developerRevoked(session.user)) redirect("/login");
   const { user } = session;
   if (roles.length && !roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
   if (needsOnboarding(user)) redirect("/onboarding");

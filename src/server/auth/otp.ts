@@ -6,11 +6,12 @@ import { db } from "@/server/db";
 import { enqueueEmail } from "@/server/email/outbox";
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
-import { log } from "@/server/log";
+import { log, maskSensitive } from "@/server/log";
 
 const OTP_TTL_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 5;
 const MAX_REQUESTS_PER_HOUR = 5;
+const MAX_REQUESTS_PER_HOUR_PER_IP = 20;
 
 const codeHash = (email: string, code: string) => hmac(`${email}:${code}`);
 
@@ -39,6 +40,13 @@ export async function requestOtp(input: { email: string; role: Role; ip: string 
   if (recent.length >= MAX_REQUESTS_PER_HOUR) {
     throw new AppError("OTP_RATE_LIMITED", "Too many codes asked for this email. Please try again in an hour.");
   }
+  // Per IP too (DB count, survives restarts), so one device can't spray codes at many inboxes.
+  if (input.ip) {
+    const fromIp = await db.otpCode.count({ where: { ip: input.ip, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } } });
+    if (fromIp >= MAX_REQUESTS_PER_HOUR_PER_IP) {
+      throw new AppError("OTP_RATE_LIMITED", "Too many login codes from this network. Please try again in an hour.");
+    }
+  }
   const last = recent[0];
   if (last) {
     const waitSec = Math.ceil(OTP_RESEND_SEC - (Date.now() - last.createdAt.getTime()) / 1000);
@@ -56,7 +64,8 @@ export async function requestOtp(input: { email: string; role: Role; ip: string 
   });
 
   log.info("auth.otp_requested", { otpId: otp.id, role });
-  if (env.AUTH_DEV_SHOW_OTP) console.log(`[dev] OTP for ${email}: ${code}`);
+  // ARCHITECTURE §13.6: the only place a code is ever printed, and only with AUTH_DEV_SHOW_OTP=true.
+  if (env.AUTH_DEV_SHOW_OTP) console.log(`[dev] OTP for ${maskSensitive(email)}: ${code}`);
 }
 
 export async function verifyOtp(input: { email: string; role: Role; code: string }): Promise<User> {

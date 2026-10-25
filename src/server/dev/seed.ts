@@ -133,7 +133,11 @@ export type SeedResult = { developerId: string; userId: string | null; providerI
 
 async function upsertUser(email: string, role: Role, data: { fullName: string; city?: string; upiVpa?: string; upiPayeeName?: string }) {
   const lower = email.toLowerCase();
-  return db.user.upsert({ where: { email: lower }, update: { role, ...data }, create: { email: lower, role, ...data } });
+  const before = await db.user.findUnique({ where: { email: lower }, select: { id: true, role: true } });
+  const user = await db.user.upsert({ where: { email: lower }, update: { role, ...data }, create: { email: lower, role, ...data } });
+  // A role change must never keep old logins alive: delete that user's sessions (security rule, SECURITY.md).
+  if (before && before.role !== role) await db.session.deleteMany({ where: { userId: user.id } });
+  return user;
 }
 
 export async function seedDemoData(): Promise<SeedResult> {

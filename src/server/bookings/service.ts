@@ -46,6 +46,7 @@ export function slotConfig(): SlotConfig {
 }
 
 const notFound = () => new AppError("NOT_FOUND", "We couldn't find that charger.");
+const MAX_BOOKINGS_PER_HOUR = 10;
 
 const completenessSelect = {
   buildingName: true,
@@ -118,6 +119,9 @@ export async function createBooking(
   input: { listingId: string; vehicleType: VehicleType; startAt: Date; durationMinutes: number },
 ): Promise<Booking> {
   if (needsOnboarding(user)) throw new AppError("PROFILE_INCOMPLETE", "Add your name in your profile before booking.");
+  // 10 bookings per hour per driver (DB count, survives restarts): stops one account from holding every slot.
+  const lastHour = await db.booking.count({ where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } } });
+  if (lastHour >= MAX_BOOKINGS_PER_HOUR) throw new AppError("RATE_LIMITED", "You've made a lot of bookings in the last hour. Please try again later.");
 
   const listing = await db.listing.findFirst({
     where: { id: input.listingId, isActive: true },

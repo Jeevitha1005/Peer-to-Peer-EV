@@ -5,7 +5,7 @@ import { MAX_PHOTO_BYTES, MIN_PHOTO_SHORT_EDGE_PX, PHOTO_TYPES } from "@/lib/con
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { log } from "@/server/log";
-import { imageSize, sniffImageType, type ImageType } from "@/server/storage/image-size";
+import { imageSize, sniffImageType, stripImageMetadata, type ImageType } from "@/server/storage/image-size";
 
 let client: SupabaseClient | null = null;
 
@@ -32,7 +32,8 @@ export async function checkListingPhoto(file: File): Promise<CheckedPhoto> {
       `That photo is too small${size ? ` (${size.width}×${size.height})` : ""}. Use a clear photo at least ${MIN_PHOTO_SHORT_EDGE_PX} px on its short side.`,
     );
   }
-  return { bytes, type };
+  // Never store the uploader's GPS position or camera details, even if the browser resize was skipped.
+  return { bytes: stripImageMetadata(bytes, type), type };
 }
 
 /**

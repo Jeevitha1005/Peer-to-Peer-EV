@@ -23,18 +23,18 @@ export type ProviderTrustDto = {
 
 const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] || "A driver";
 
-export async function getProviderTrust(listing: PublicListingDto): Promise<ProviderTrustDto> {
+export async function getProviderTrust(listing: PublicListingDto, providerId: string): Promise<ProviderTrustDto> {
   const [provider, completedBookings, ratings, reviews, openReports] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: listing.providerId }, select: { fullName: true, upiPayeeName: true, createdAt: true } }),
-    db.booking.count({ where: { providerId: listing.providerId, status: "COMPLETED" } }),
-    db.review.aggregate({ where: { listing: { providerId: listing.providerId } }, _avg: { rating: true }, _count: { _all: true } }),
+    db.user.findUniqueOrThrow({ where: { id: providerId }, select: { fullName: true, upiPayeeName: true, createdAt: true } }),
+    db.booking.count({ where: { providerId, status: "COMPLETED" } }),
+    db.review.aggregate({ where: { listing: { providerId } }, _avg: { rating: true }, _count: { _all: true } }),
     db.review.findMany({
       where: { listingId: listing.id },
       orderBy: { createdAt: "desc" },
       take: 5,
       select: { rating: true, comment: true, createdAt: true, booking: { select: { user: { select: { fullName: true } } } } },
     }),
-    countOpenReports(listing.providerId),
+    countOpenReports(providerId),
   ]);
 
   const kinds = new Set(listing.photos.map((p) => p.kind));

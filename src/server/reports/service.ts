@@ -11,6 +11,7 @@ import { log } from "@/server/log";
 import { reportableReasons } from "@/server/reports/eligibility";
 
 const notFound = () => new AppError("NOT_FOUND", "We couldn't find that booking.");
+const MAX_REPORTS_PER_DAY = 5;
 
 /** Only the booking's own driver; see reportableReasons for when. Emails go through the outbox in the same transaction. */
 export async function createReport(user: User, bookingId: string, input: { reason: ReportReason; details: string }): Promise<BookingViewDto> {
@@ -20,6 +21,8 @@ export async function createReport(user: User, bookingId: string, input: { reaso
     include: { payment: { select: { id: true } }, listing: { select: { title: true } }, provider: { select: { email: true } } },
   });
   if (!booking || booking.userId !== user.id) throw notFound();
+  const lastDay = await db.providerReport.count({ where: { reporterId: user.id, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) } } });
+  if (lastDay >= MAX_REPORTS_PER_DAY) throw new AppError("RATE_LIMITED", "You've sent 5 reports today. Please try again tomorrow.");
 
   const allowed = reportableReasons({ ...booking, hasPayment: Boolean(booking.payment) }, new Date());
   if (allowed.length === 0) {

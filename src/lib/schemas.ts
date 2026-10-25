@@ -17,6 +17,7 @@ export const roleSchema = z.enum(["USER", "PROVIDER", "DEVELOPER"]);
 export const emailSchema = z
   .string()
   .trim()
+  .max(254, "That email address is too long.")
   .toLowerCase()
   .pipe(z.email("Enter a valid email address."));
 
@@ -69,7 +70,10 @@ const listingDetailsBase = z.object({
   description: z.string().trim().max(600, "Keep the description under 600 characters."),
   carSockets: socketCountSchema("car sockets"),
   scooterPoints: socketCountSchema("scooter charging points"),
-  connectorTypes: z.array(connectorSchema),
+  connectorTypes: z
+    .array(connectorSchema)
+    .max(CONNECTOR_TYPES.length)
+    .refine((a) => new Set(a).size === a.length, "Each connector type only once."),
   powerWatts: z
     .number("Enter the total electricity capacity in watts.")
     .int("Enter the capacity in whole watts.")
@@ -120,7 +124,11 @@ export const listingLocationSchema = z.object({
 const listingHoursBase = z.object({
   openMinute: z.number().int().min(0).max(1410).multipleOf(30),
   closeMinute: z.number().int().min(30).max(1440).multipleOf(30),
-  openDays: z.array(z.number().int().min(1).max(7)).min(1, "Pick at least one open day."),
+  openDays: z
+    .array(z.number().int().min(1).max(7))
+    .min(1, "Pick at least one open day.")
+    .max(7)
+    .refine((a) => new Set(a).size === a.length, "Each day only once."),
   pricePerHourPaise: z
     .number("Enter the price per hour.")
     .int("Use whole paise (for example ₹4.50).")

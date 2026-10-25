@@ -154,12 +154,19 @@ export async function getActionTokenInfo(token: string): Promise<ActionTokenInfo
 export async function redeemActionToken(token: string): Promise<{ ok: true; bookingReference: string; result: "CONFIRMED" | "PAYMENT_REJECTED" }> {
   const t = await loadToken(token);
   const invalid = () => new AppError("TOKEN_INVALID", "This link is no longer valid. Open your Plugo dashboard instead.");
-  if (!t || t.usedAt || t.expiresAt.getTime() < Date.now()) throw invalid();
+  const used = () => new AppError("TOKEN_INVALID", "This link was already used.");
+  if (!t) throw invalid();
+  if (t.usedAt) throw used();
+  if (t.expiresAt.getTime() < Date.now()) throw new AppError("TOKEN_INVALID", "This link has expired. Use the dashboard instead.");
+  // Bound to the booking's provider: the token's provider must still be the one who owns this booking.
+  if (t.booking.providerId !== t.userId) throw invalid();
 
   const result = t.purpose === "CONFIRM_PAYMENT" ? "CONFIRMED" : "PAYMENT_REJECTED";
   await db.$transaction(async (tx) => {
-    const used = await tx.actionToken.updateMany({ where: { id: t.id, usedAt: null }, data: { usedAt: new Date() } });
-    if (used.count === 0) throw invalid();
+    const claimed = await tx.actionToken.updateMany({ where: { id: t.id, usedAt: null }, data: { usedAt: new Date() } });
+    if (claimed.count === 0) throw used();
+    // One click decides it: the sibling link (confirm ↔ reject) dies too.
+    await tx.actionToken.updateMany({ where: { bookingId: t.bookingId, usedAt: null }, data: { usedAt: new Date() } });
     await transition({
       tx,
       bookingId: t.bookingId,

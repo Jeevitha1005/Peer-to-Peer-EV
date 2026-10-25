@@ -10,7 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { CONNECTOR_LABEL, formatWatts, PHOTO_KIND_LABEL, WEEKDAYS, type ConnectorName } from "@/lib/constants";
 import { formatINRShort } from "@/lib/money";
 import { minuteToLabel } from "@/lib/time";
-import { getPublicListing } from "@/server/listings/search";
+import { getListingWithProvider } from "@/server/listings/search";
 import { getProviderTrust } from "@/server/listings/trust";
 
 export const metadata: Metadata = { title: "Charger · Plugo" };
@@ -19,9 +19,10 @@ type Params = { params: Promise<{ id: string }> };
 
 async function ListingDetail({ params }: Params) {
   const { id } = await params;
-  const listing = await getPublicListing(id);
-  if (!listing) notFound();
-  const trust = await getProviderTrust(listing);
+  const found = await getListingWithProvider(id);
+  if (!found) notFound();
+  const { listing, providerId } = found;
+  const trust = await getProviderTrust(listing, providerId);
 
   const days = WEEKDAYS.filter((w) => listing.openDays.includes(w.day)).map((w) => w.short);
   const locality = [listing.city, [listing.state, listing.pincode].filter(Boolean).join(" ")].filter(Boolean).join(", ");

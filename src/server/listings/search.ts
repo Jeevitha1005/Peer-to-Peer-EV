@@ -175,7 +175,6 @@ export async function listRecentListings(limit = 10): Promise<RecentListingDto[]
 
 export type PublicListingDto = {
   id: string;
-  providerId: string;
   title: string;
   description: string;
   city: string;
@@ -198,17 +197,21 @@ export type PublicListingDto = {
   photos: PhotoDto[];
 };
 
-/** Public view: no exact pin, building, street or access instructions (those unlock at CONFIRMED). */
+/** Public view: no exact pin, building, street, access instructions or provider id (those unlock at CONFIRMED / stay server-side). */
 export async function getPublicListing(id: string): Promise<PublicListingDto | null> {
+  return (await getListingWithProvider(id))?.listing ?? null;
+}
+
+/** Server-only: the public view plus the provider id the trust panel needs. Never send providerId to the browser. */
+export async function getListingWithProvider(id: string): Promise<{ listing: PublicListingDto; providerId: string } | null> {
   if (!idSchema.safeParse(id).success) return null;
   const l = await db.listing.findFirst({
     where: { id, isActive: true },
     include: { photos: { orderBy: [{ kind: "desc" }, { sortOrder: "asc" }] } },
   });
   if (!l) return null;
-  return {
+  const listing: PublicListingDto = {
     id: l.id,
-    providerId: l.providerId,
     title: l.title,
     description: l.description,
     city: l.city,
@@ -228,4 +231,5 @@ export async function getPublicListing(id: string): Promise<PublicListingDto | n
     bookable: completenessOf(l).complete,
     photos: l.photos.map(toPhotoDto),
   };
+  return { listing, providerId: l.providerId };
 }
