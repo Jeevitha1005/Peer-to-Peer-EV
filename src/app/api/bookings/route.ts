@@ -15,7 +15,7 @@ export const GET = handle(async () => {
 
 // The client sends listingId, vehicleType, startAt and durationMinutes only. The amount and socket are chosen on the server.
 export const POST = handle(async (req) => {
-  const user = await requireRole("USER");
+  const user = await requireRole("USER", "PROVIDER");
   const body = bookingCreateSchema.parse(await req.json());
   const booking = await createBooking(user, {
     listingId: body.listingId,

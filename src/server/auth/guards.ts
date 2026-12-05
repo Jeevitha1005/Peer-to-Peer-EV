@@ -17,7 +17,8 @@ export async function requireRole(...roles: Role[]): Promise<User> {
   const session = await getSession();
   if (!session) throw new AppError("UNAUTHENTICATED", "Please log in first.");
   if (developerRevoked(session.user)) throw new AppError("FORBIDDEN", "This account is no longer allowed to use the Developer console.");
-  if (roles.length && !roles.includes(session.user.role)) {
+  const allowed = roles.length === 0 || roles.includes(session.user.role) || (roles.includes("PROVIDER") && session.user.role === "USER");
+  if (!allowed) {
     throw new AppError("FORBIDDEN", "You don't have access to this.");
   }
   return session.user;
@@ -28,7 +29,8 @@ export async function requirePageRole(...roles: Role[]): Promise<User> {
   const session = await getSession();
   if (!session || developerRevoked(session.user)) redirect("/login");
   const { user } = session;
-  if (roles.length && !roles.includes(user.role)) redirect(ROLE_HOME[user.role]);
+  const allowed = roles.length === 0 || roles.includes(user.role) || (roles.includes("PROVIDER") && user.role === "USER");
+  if (!allowed) redirect(ROLE_HOME[user.role]);
   if (needsOnboarding(user)) redirect("/onboarding");
   return user;
 }

@@ -34,7 +34,7 @@ export function BookingPanel({ listingId, pricePerHourPaise, carSockets, scooter
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [start, setStart] = useState<Slot | null>(null);
-  const [duration, setDuration] = useState(60);
+  const [duration, setDuration] = useState(30);
   const [error, setError] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
 
@@ -127,7 +127,12 @@ export function BookingPanel({ listingId, pricePerHourPaise, carSockets, scooter
   const amount = computeAmountPaise(pricePerHourPaise, duration);
   const startMs = start ? new Date(start.startAt).getTime() : 0;
   const inRange = (s: Slot) => start !== null && new Date(s.startAt).getTime() >= startMs && new Date(s.startAt).getTime() < startMs + duration * 60_000;
-  const durations = start ? Array.from({ length: start.maxDurationMinutes / 30 }, (_, i) => (i + 1) * 30) : [];
+  const durations = start
+    ? Array.from(
+        { length: Math.max(0, Math.floor((start.maxDurationMinutes - 30) / 15) + 1) },
+        (_, i) => 30 + i * 15,
+      )
+    : [];
   const currentDay = days.find((d) => d.date === date);
 
   return (

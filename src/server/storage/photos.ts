@@ -62,7 +62,13 @@ export async function removeListingPhoto(path: string): Promise<void> {
   if (error) throw new Error(`storage remove failed: ${error.message}`);
 }
 
-/** The bucket is public, so the URL can be built without a request. */
+/** The bucket is public, so the URL can be built without a request. Supports local and external URLs. */
 export function photoUrl(path: string): string {
+  if (path.startsWith("/") || path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
+  if (path.includes("demo-building") || path.includes("demo-charger") || path.endsWith(".png")) {
+    return "/images/locations/green-leaf.svg";
+  }
   return `${env.SUPABASE_URL.replace(/\/+$/, "")}/storage/v1/object/public/${env.SUPABASE_PHOTO_BUCKET}/${path}`;
 }

@@ -15,9 +15,10 @@ const dayBefore = ist("2026-10-25T08:00");
 const busy14to15: BusyRange[] = [{ startAt: ist(`${MONDAY}T14:00`), endAt: ist(`${MONDAY}T15:00`) }];
 
 describe("pricing", () => {
-  it("₹8/h for 90 minutes is ₹12 (1200 paise); ₹3/h for 30 minutes is ₹1.50", () => {
+  it("₹8/h for 90 minutes is ₹12 (1200 paise); ₹3/h for 30 minutes is ₹1.50; ₹8/h for 45 minutes is ₹6", () => {
     expect(computeAmountPaise(800, 90)).toBe(1200);
     expect(computeAmountPaise(300, 30)).toBe(150);
+    expect(computeAmountPaise(800, 45)).toBe(600);
   });
 
   it("rounds half a paisa up", () => {

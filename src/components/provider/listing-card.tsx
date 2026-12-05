@@ -37,7 +37,15 @@ export function ListingCard({ listing }: { listing: ProviderListingDto }) {
       <div className="relative aspect-[16/9] bg-muted">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-          <img src={cover.url} alt={cover.altText} className="size-full object-cover" />
+          <img
+            src={cover.url}
+            alt={cover.altText || `Photo of ${listing.title}`}
+            className="size-full object-cover"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "/images/locations/green-leaf.svg";
+            }}
+          />
         ) : (
           <div className="grid size-full place-items-center text-subtle">
             <ImageOff className="size-6" strokeWidth={1.75} aria-label="No photo yet" />

@@ -81,8 +81,8 @@ export function checkBookingRequest(input: {
   config: SlotConfig;
 }): { code: ErrorCode; message: string } | null {
   const { durationMinutes: d, hours, config } = input;
-  if (d < config.stepMin || d > config.maxDurationMin || d % config.stepMin !== 0) {
-    return { code: "VALIDATION_ERROR", message: `Pick a duration between ${config.stepMin} and ${config.maxDurationMin} minutes.` };
+  if (d < 30 || d > config.maxDurationMin || d % 15 !== 0) {
+    return { code: "VALIDATION_ERROR", message: `Pick a duration between 30 and ${config.maxDurationMin} minutes in 15-minute intervals.` };
   }
 
   const start = DateTime.fromJSDate(input.startAt).setZone(IST);

@@ -363,7 +363,15 @@ export function SearchView({ defaultCenter }: Props) {
                     <div className="size-24 shrink-0 overflow-hidden rounded-lg border bg-muted">
                       {r.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- Supabase public URL
-                        <img src={r.photoUrl} alt={`Photo of ${r.title}`} className="size-full object-cover" />
+                        <img
+                          src={r.photoUrl}
+                          alt={`Photo of ${r.title}`}
+                          className="size-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = "/images/locations/green-leaf.svg";
+                          }}
+                        />
                       ) : (
                         <div className="grid size-full place-items-center text-subtle">
                           <ImageOff className="size-5" strokeWidth={1.75} aria-label="No photo" />

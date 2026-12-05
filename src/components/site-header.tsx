@@ -30,6 +30,11 @@ async function AccountLinks() {
       <Link href={link.href} className={cn(buttonVariants({ variant: "ghost" }), "h-11 px-3 sm:px-4")}>
         {link.label}
       </Link>
+      {session.user.role === "USER" && (
+        <Link href="/provider" className={cn(buttonVariants({ variant: "outline" }), "hidden h-11 px-3 sm:inline-flex")}>
+          Provider portal
+        </Link>
+      )}
       <LogoutButton compact className="h-11 px-3" />
     </>
   );
@@ -46,6 +51,9 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Link href="/search" className={cn(buttonVariants({ variant: "ghost" }), "hidden h-11 px-4 sm:inline-flex")}>
             Find a charger
+          </Link>
+          <Link href="/support" className={cn(buttonVariants({ variant: "ghost" }), "hidden h-11 px-4 md:inline-flex")}>
+            Support
           </Link>
           <ThemeToggle />
           <Suspense fallback={<div className="h-11 w-20 animate-shimmer rounded-lg bg-muted" aria-hidden />}>

@@ -24,6 +24,12 @@ export function ProviderNav() {
           <Logo />
         </Link>
         <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [mask-image:linear-gradient(90deg,black_80%,transparent)] sm:[mask-image:none]">
+          <Link
+            href="/search"
+            className="inline-flex h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-primary hover:bg-accent hover:text-accent-foreground"
+          >
+            ← Find a charger
+          </Link>
           {LINKS.map(({ href, label, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
