@@ -1,7 +1,7 @@
 "use client";
 
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ClipboardPaste } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -34,7 +34,8 @@ export function VerifyForm() {
   const backHref = `/login?${new URLSearchParams({ as: role.toLowerCase(), email, ...(next ? { next } : {}) })}`;
 
   if (!email) {
-    return (
+
+  return (
       <div className="space-y-4 text-center">
         <h1 className="text-2xl font-semibold">Start from the login page</h1>
         <p className="text-sm text-muted-foreground">We need your email before we can send a code.</p>
@@ -72,6 +73,21 @@ export function VerifyForm() {
     }
   }
 
+  async function pasteCode() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const match = text.match(/\d{6}/);
+      if (!match) {
+        toast.error("No 6-digit code found in your clipboard.");
+        return;
+      }
+      setCode(match[0]);
+      void verify(match[0]);
+    } catch {
+      toast.error("Clipboard access denied. Use Ctrl+V or tap the input to paste.");
+    }
+  }
+
   return (
     <>
       <Link href={backHref} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -103,6 +119,10 @@ export function VerifyForm() {
             ))}
           </InputOTPGroup>
         </InputOTP>
+        <Button type="button" variant="outline" size="sm" onClick={pasteCode} disabled={pending} className="h-9 gap-1.5 px-3 text-xs">
+          <ClipboardPaste className="size-3.5" strokeWidth={1.75} />
+          Paste Code
+        </Button>
         <FormError message={error} />
         {pending && <p className="text-sm text-muted-foreground">Checking your code…</p>}
       </div>
