@@ -11,5 +11,5 @@ export const POST = handle(async (req) => {
   const user = await verifyOtp(body);
   await createSession(user.id);
   log.info("auth.login", { userId: user.id, role: user.role });
-  return json({ user: publicUser(user), next: needsOnboarding(user) ? "/onboarding" : ROLE_HOME[user.role] });
+  return json({ user: publicUser(user), next: needsOnboarding(user) ? "/onboarding" : ROLE_HOME[body.role] });
 });

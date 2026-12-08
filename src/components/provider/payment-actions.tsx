@@ -75,6 +75,35 @@ export function PaymentActions({ bookingId, amountPaise, onDone }: { bookingId: 
   );
 }
 
+/** Provider confirms Cash on Arrival was received, marking the booking PAID and COMPLETED. */
+export function ConfirmCashButton({ bookingId, amountPaise }: { bookingId: string; amountPaise: number }) {
+  const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+
+  async function confirmCash() {
+    setPending(true);
+    try {
+      await api(`/api/provider/bookings/${bookingId}/confirm-cash`, { method: "POST" });
+      setDone(true);
+      toast.success(`Confirmed ${formatINR(amountPaise)} cash received.`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Could not confirm cash payment.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (done) {
+    return <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">Paid (Cash)</span>;
+  }
+
+  return (
+    <Button type="button" size="sm" onClick={confirmCash} disabled={pending} className="bg-brand-gradient h-9 px-3 text-xs text-primary-foreground">
+      {pending ? "Saving…" : "Confirm Cash Received"}
+    </Button>
+  );
+}
+
 /** Provider cancels a CONFIRMED booking; the reason is emailed to the driver, who gets refunded on UPI. */
 export function ProviderCancel({ bookingId, onDone }: { bookingId: string; onDone: Done }) {
   const [open, setOpen] = useState(false);

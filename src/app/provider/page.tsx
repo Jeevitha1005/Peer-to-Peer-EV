@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { CountUp } from "@/components/provider/count-up";
+import { ConfirmCashButton } from "@/components/provider/payment-actions";
 import { PaymentsToCheck } from "@/components/provider/payments-to-check";
 import { formatINR } from "@/lib/money";
 import { formatSlotRange } from "@/lib/time";
@@ -64,16 +65,25 @@ async function Dashboard() {
         ) : (
           <ul className="mt-4 divide-y rounded-xl border bg-card">
             {upcoming.map((b) => (
-              <li key={b.id}>
-                <Link href={`/bookings/${b.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50">
-                  <span>
-                    <span className="font-medium">{b.userName}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {b.listingTitle} · {b.spot} · {formatSlotRange(b.startAt, b.endAt)}
-                    </span>
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-muted/50">
+                <Link href={`/bookings/${b.id}`} className="min-w-0 flex-1">
+                  <span className="font-medium">{b.userName}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {b.listingTitle} · {b.spot} · {formatSlotRange(b.startAt, b.endAt)}
                   </span>
-                  <span className="font-semibold">{formatINR(b.amountPaise)}</span>
                 </Link>
+                <div className="flex items-center gap-3">
+                  {b.paymentMethod === "CASH" && b.paymentStatus === "CASH_ON_ARRIVAL" ? (
+                    <>
+                      <span className="rounded-full bg-warning/15 px-2.5 py-1 text-xs font-semibold text-warning">
+                        Cash to Collect: {formatINR(b.amountPaise)}
+                      </span>
+                      <ConfirmCashButton bookingId={b.id} amountPaise={b.amountPaise} />
+                    </>
+                  ) : (
+                    <span className="font-semibold">{formatINR(b.amountPaise)}</span>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

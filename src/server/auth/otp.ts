@@ -30,7 +30,9 @@ export async function requestOtp(input: { email: string; role: Role; ip: string 
   assertDeveloperAllowed(email, role);
 
   const existing = await db.user.findUnique({ where: { email }, select: { role: true } });
-  if (existing && existing.role !== role) throw roleMismatch(existing.role);
+  if (existing && (existing.role === "DEVELOPER" || role === "DEVELOPER") && existing.role !== role) {
+    throw roleMismatch(existing.role);
+  }
 
   const recent = await db.otpCode.findMany({
     where: { email, createdAt: { gte: new Date(Date.now() - 60 * 60_000) } },
@@ -95,7 +97,9 @@ export async function verifyOtp(input: { email: string; role: Role; code: string
 
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) {
-    if (existing.role !== role) throw roleMismatch(existing.role);
+    if ((existing.role === "DEVELOPER" || role === "DEVELOPER") && existing.role !== role) {
+      throw roleMismatch(existing.role);
+    }
     return existing;
   }
   const user = await db.user.create({ data: { email, role } });

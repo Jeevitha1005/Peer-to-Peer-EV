@@ -35,6 +35,7 @@ export function BookingPanel({ listingId, pricePerHourPaise, carSockets, scooter
   const [loadError, setLoadError] = useState(false);
   const [start, setStart] = useState<Slot | null>(null);
   const [duration, setDuration] = useState(30);
+  const [paymentMethod, setPaymentMethod] = useState<"UPI" | "CASH">("UPI");
   const [error, setError] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
 
@@ -102,7 +103,12 @@ export function BookingPanel({ listingId, pricePerHourPaise, carSockets, scooter
     setBooking(true);
     setError(null);
     try {
-      const res = await api<{ id: string }>("/api/bookings", { body: { listingId, vehicleType: vehicle, startAt: start.startAt, durationMinutes: duration } });
+      const res = await api<{ id: string }>("/api/bookings", {
+        body: { listingId, vehicleType: vehicle, startAt: start.startAt, durationMinutes: duration, paymentMethod },
+      });
+      if (paymentMethod === "CASH") {
+        toast.success(`Booking confirmed! Please pay ${formatINRShort(amount)} in cash to the host on arrival.`);
+      }
       router.push(`/bookings/${res.id}`);
     } catch (err) {
       setBooking(false);
@@ -276,6 +282,38 @@ export function BookingPanel({ listingId, pricePerHourPaise, carSockets, scooter
             </div>
           )}
         </>
+      )}
+
+      {start && (
+        <div className="mt-5">
+          <p className="text-sm font-medium">Payment method</p>
+          <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment method">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={paymentMethod === "UPI"}
+              onClick={() => setPaymentMethod("UPI")}
+              className={cn(
+                "h-11 rounded-lg border px-3 text-sm font-medium transition-colors",
+                paymentMethod === "UPI" ? "border-primary bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Pay via UPI
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={paymentMethod === "CASH"}
+              onClick={() => setPaymentMethod("CASH")}
+              className={cn(
+                "h-11 rounded-lg border px-3 text-sm font-medium transition-colors",
+                paymentMethod === "CASH" ? "border-primary bg-accent text-accent-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Cash on Arrival
+            </button>
+          </div>
+        </div>
       )}
 
       <div className="mt-5">

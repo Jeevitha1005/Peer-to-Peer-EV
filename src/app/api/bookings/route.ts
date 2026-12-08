@@ -22,6 +22,7 @@ export const POST = handle(async (req) => {
     vehicleType: body.vehicleType,
     startAt: new Date(body.startAt),
     durationMinutes: body.durationMinutes,
+    paymentMethod: body.paymentMethod,
   });
   return json({ id: booking.id, reference: booking.reference, status: booking.status }, { status: 201 });
 });

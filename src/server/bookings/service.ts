@@ -116,7 +116,7 @@ function newReference(): string {
 
 export async function createBooking(
   user: User,
-  input: { listingId: string; vehicleType: VehicleType; startAt: Date; durationMinutes: number },
+  input: { listingId: string; vehicleType: VehicleType; startAt: Date; durationMinutes: number; paymentMethod?: "UPI" | "CASH" },
 ): Promise<Booking> {
   if (needsOnboarding(user)) throw new AppError("PROFILE_INCOMPLETE", "Add your name in your profile before booking.");
   // 10 bookings per hour per driver (DB count, survives restarts): stops one account from holding every slot.
@@ -128,6 +128,9 @@ export async function createBooking(
     include: { provider: { select: { upiVpa: true, upiPayeeName: true, fullName: true } }, photos: { select: { kind: true } } },
   });
   if (!listing) throw notFound();
+  if (listing.providerId === user.id) {
+    throw new AppError("FORBIDDEN", "You cannot book your own charger.");
+  }
   assertBookable(listing);
   if (!listing.provider.upiVpa) throw new AppError("PROFILE_INCOMPLETE", "This charger can't take bookings right now.");
   const count = socketCount(listing, input.vehicleType);
@@ -158,6 +161,7 @@ export async function createBooking(
     const socketNo = candidates[socket]!;
     try {
       const booking = await db.$transaction(async (tx) => {
+        const isCash = input.paymentMethod === "CASH";
         const created = await tx.booking.create({
           data: {
             reference: newReference(),
@@ -172,11 +176,21 @@ export async function createBooking(
             amountPaise,
             payeeVpa: listing.provider.upiVpa ?? "",
             payeeName,
+            status: isCash ? "CONFIRMED" : "PENDING_PAYMENT",
+            confirmedAt: isCash ? now : null,
+            paymentMethod: isCash ? "CASH" : "UPI",
+            paymentStatus: isCash ? "CASH_ON_ARRIVAL" : "PENDING",
             paymentExpiresAt: new Date(now.getTime() + env.PAYMENT_WINDOW_MIN * 60_000),
           },
         });
         await tx.bookingEvent.create({
-          data: { bookingId: created.id, fromStatus: null, toStatus: "PENDING_PAYMENT", actorType: "USER", actorId: user.id },
+          data: {
+            bookingId: created.id,
+            fromStatus: null,
+            toStatus: isCash ? "CONFIRMED" : "PENDING_PAYMENT",
+            actorType: "USER",
+            actorId: user.id,
+          },
         });
         await enqueueEmail(tx, {
           to: user.email,
@@ -231,6 +245,8 @@ export type BookingViewDto = {
   id: string;
   reference: string;
   status: BookingStatus;
+  paymentMethod: string;
+  paymentStatus: string;
   viewer: "USER" | "PROVIDER" | "DEVELOPER";
   listingId: string;
   listingTitle: string;
@@ -282,6 +298,8 @@ function toView(b: ViewRow, viewer: BookingViewDto["viewer"]): BookingViewDto {
     id: b.id,
     reference: b.reference,
     status: b.status,
+    paymentMethod: b.paymentMethod,
+    paymentStatus: b.paymentStatus,
     viewer,
     listingId: b.listingId,
     listingTitle: b.listing.title,

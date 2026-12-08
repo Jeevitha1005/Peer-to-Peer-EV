@@ -7,12 +7,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getSession } from "@/server/auth/session";
 
-const ROLE_LINK = {
-  USER: { href: "/bookings", label: "My bookings" },
-  PROVIDER: { href: "/provider", label: "Dashboard" },
-  DEVELOPER: { href: "/dev", label: "Console" },
-} as const;
-
 function LoginLink() {
   return (
     <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-4")}>
@@ -24,16 +18,22 @@ function LoginLink() {
 async function AccountLinks() {
   const session = await getSession();
   if (!session) return <LoginLink />;
-  const link = ROLE_LINK[session.user.role];
+  const role = session.user.role;
   return (
     <>
-      <Link href={link.href} className={cn(buttonVariants({ variant: "ghost" }), "h-11 px-3 sm:px-4")}>
-        {link.label}
-      </Link>
-      {session.user.role === "USER" && (
-        <Link href="/provider" className={cn(buttonVariants({ variant: "outline" }), "hidden h-11 px-3 sm:inline-flex")}>
-          Provider portal
+      {role === "DEVELOPER" ? (
+        <Link href="/dev" className={cn(buttonVariants({ variant: "ghost" }), "h-11 px-3 sm:px-4")}>
+          Console
         </Link>
+      ) : (
+        <>
+          <Link href="/bookings" className={cn(buttonVariants({ variant: "ghost" }), "h-11 px-3 sm:px-4")}>
+            My bookings
+          </Link>
+          <Link href="/provider" className={cn(buttonVariants({ variant: "outline" }), "h-11 px-3 sm:px-4")}>
+            Host Mode
+          </Link>
+        </>
       )}
       <LogoutButton compact className="h-11 px-3" />
     </>

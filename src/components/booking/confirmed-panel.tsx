@@ -61,7 +61,13 @@ export function ConfirmedPanel({ booking, celebrate }: Props) {
         </svg>
         <h2 className="mt-4 text-2xl font-semibold">{booking.status === "COMPLETED" ? "Booking completed" : "You're booked!"}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {booking.confirmedVia === "AUTO_BANK_EMAIL" ? "Payment matched with the bank's credit alert." : "The provider confirmed your payment."}
+          {booking.paymentMethod === "CASH"
+            ? booking.paymentStatus === "PAID"
+              ? "Paid in Cash — Confirmed by the host."
+              : `Cash on Arrival: Pay ₹${(booking.amountPaise / 100).toFixed(2)} in cash directly to ${booking.payeeName} at the charging location (Ref: ${booking.reference}).`
+            : booking.confirmedVia === "AUTO_BANK_EMAIL"
+              ? "Payment matched with the bank's credit alert."
+              : "The provider confirmed your payment."}
         </p>
       </div>
 

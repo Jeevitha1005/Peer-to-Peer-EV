@@ -9,6 +9,8 @@ export type ProviderBookingDto = {
   id: string;
   reference: string;
   status: BookingStatus;
+  paymentMethod: string;
+  paymentStatus: string;
   listingTitle: string;
   /** "Car socket 2" / "Scooter point 1". */
   spot: string;
@@ -37,6 +39,8 @@ function toDto(b: BookingRow, now: number): ProviderBookingDto {
     id: b.id,
     reference: b.reference,
     status: b.status,
+    paymentMethod: b.paymentMethod,
+    paymentStatus: b.paymentStatus,
     listingTitle: b.listing.title,
     spot: socketLabel(isVehicleType(b.vehicleType) ? b.vehicleType : "CAR", b.socketNo),
     userName: b.user.fullName ?? b.user.email,

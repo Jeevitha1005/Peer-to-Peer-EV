@@ -16,13 +16,15 @@ export function CookieConsent() {
   const [analytics, setAnalytics] = useState(false);
 
   useEffect(() => {
-    const existing = getCookieConsent();
-    if (!existing) {
-      setVisible(true);
-    } else {
-      setPreferences(existing.preferences);
-      setAnalytics(existing.analytics);
-    }
+    queueMicrotask(() => {
+      const existing = getCookieConsent();
+      if (!existing) {
+        setVisible(true);
+      } else {
+        setPreferences(existing.preferences);
+        setAnalytics(existing.analytics);
+      }
+    });
 
     const handleOpen = () => {
       const current = getCookieConsent();
