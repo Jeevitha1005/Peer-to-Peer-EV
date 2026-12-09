@@ -80,7 +80,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col gap-2 border-t pt-6 text-xs sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} Plugo EV Technologies. All rights reserved.</p>
+          <p>&copy; 2026 Plugo EV Technologies. All rights reserved.</p>
           <p>Compliant with India DPDP Act, 2023.</p>
         </div>
       </div>
