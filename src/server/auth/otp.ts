@@ -3,7 +3,9 @@ import type { Role, User } from "@/generated/prisma/client";
 import { OTP_RESEND_SEC, ROLE_LABEL } from "@/lib/constants";
 import { hmac, safeEqualHex } from "@/server/auth/crypto";
 import { db } from "@/server/db";
+import { sendMail } from "@/server/email/mailer";
 import { enqueueEmail } from "@/server/email/outbox";
+import { renderEmail } from "@/server/email/templates";
 import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { log, maskSensitive } from "@/server/log";
@@ -60,10 +62,21 @@ export async function requestOtp(input: { email: string; role: Role; ip: string 
     const row = await tx.otpCode.create({
       data: { email, roleRequested: role, codeHash: codeHash(email, code), expiresAt: new Date(Date.now() + OTP_TTL_MS), ip: input.ip },
     });
-    // The worker blanks these params once the email is sent.
     await enqueueEmail(tx, { to: email, template: "LOGIN_OTP", params: { code } });
     return row;
   });
+
+  // Send OTP immediately so serverless deployments (e.g. Vercel) work 24/7 without needing `pnpm worker` running.
+  try {
+    const rendered = renderEmail("LOGIN_OTP", { code }, env.APP_BASE_URL);
+    await sendMail({ to: email, ...rendered });
+    await db.emailOutbox.updateMany({
+      where: { toEmail: email, template: "LOGIN_OTP", status: "PENDING" },
+      data: { status: "SENT", sentAt: new Date(), params: {} },
+    });
+  } catch (err) {
+    log.warn("auth.otp_direct_send_failed", { otpId: otp.id, error: err instanceof Error ? err.message : String(err) });
+  }
 
   log.info("auth.otp_requested", { otpId: otp.id, role });
   // ARCHITECTURE §13.6: the only place a code is ever printed, and only with AUTH_DEV_SHOW_OTP=true.
