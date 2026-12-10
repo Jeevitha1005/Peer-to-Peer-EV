@@ -301,6 +301,8 @@ model Booking {
   payeeVpa              String        @map("payee_vpa")
   payeeName             String        @map("payee_name")
   status                BookingStatus @default(PENDING_PAYMENT)
+  paymentMethod         String        @default("UPI") @map("payment_method")
+  paymentStatus         String        @default("PENDING") @map("payment_status")
   paymentExpiresAt      DateTime      @map("payment_expires_at") @db.Timestamptz(6)
   verificationExpiresAt DateTime?     @map("verification_expires_at") @db.Timestamptz(6)
   confirmedAt           DateTime?     @map("confirmed_at") @db.Timestamptz(6)
@@ -469,6 +471,21 @@ model ProviderReport {
   @@index([providerId, status])
   @@index([status, createdAt])
   @@map("provider_reports")
+}
+
+model SupportTicket {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  userId          String?  @map("user_id") @db.Uuid
+  userRoleContext String   @default("Driver") @map("user_role_context")
+  bookingId       String?  @map("booking_id") @db.Uuid
+  category        String
+  subject         String
+  message         String
+  status          String   @default("OPEN")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt])
+  @@map("support_tickets")
 }
 
 model AppState {

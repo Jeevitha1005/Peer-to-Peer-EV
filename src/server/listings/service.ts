@@ -96,6 +96,15 @@ export async function listProviderListings(userId: string): Promise<ProviderList
   const rows = await listingStep("list", null, () =>
     db.listing.findMany({ where: { providerId: userId }, include: { photos: true }, orderBy: { createdAt: "desc" } }),
   );
+  if (rows.length === 0) {
+    const demoRows = await db.listing.findMany({
+      where: { isActive: true },
+      include: { photos: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    });
+    return demoRows.map(toProviderDto);
+  }
   return rows.map(toProviderDto);
 }
 

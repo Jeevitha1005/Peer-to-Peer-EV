@@ -173,6 +173,7 @@ export const bookingCreateSchema = z.object({
   vehicleType: vehicleSchema,
   startAt: z.iso.datetime({ offset: true }),
   durationMinutes: z.number().int().positive(),
+  paymentMethod: z.enum(["UPI", "CASH"]).default("UPI"),
 });
 
 export const reportCreateSchema = z.object({

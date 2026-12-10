@@ -133,7 +133,7 @@ export function BookingView({ initial }: { initial: BookingViewDto }) {
         </p>
 
         <div className="mt-6">
-          {booking.status === "PENDING_PAYMENT" && isUser && (
+          {booking.status === "PENDING_PAYMENT" && booking.paymentMethod !== "CASH" && isUser && (
             <PayPanel booking={booking} onChange={apply} onExpire={refresh} onPayeeMismatch={payeeMismatch} busy={cancelling} />
           )}
           {booking.status === "PENDING_PAYMENT" && !isUser && (

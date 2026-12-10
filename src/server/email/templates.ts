@@ -106,7 +106,10 @@ function layout(title: string, blocks: Block[]): { html: string; text: string } 
       text.push(`${b.button.label}: ${b.button.href}`, "");
     } else {
       html.push(
-        `<p style="margin:8px 0 20px;font-size:34px;letter-spacing:10px;font-weight:700;color:#0f172a;font-family:ui-monospace,Menlo,monospace">${esc(b.code)}</p>`,
+        `<div style="margin:12px 0 20px;padding:18px 16px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;text-align:center">
+  <div style="font-size:34px;letter-spacing:8px;font-weight:700;color:#0f172a;font-family:ui-monospace,Menlo,monospace;user-select:all;-webkit-user-select:all">${esc(b.code)}</div>
+  <p style="margin:8px 0 0;font-size:12px;color:#64748b">Tap or click the code above to select and copy.</p>
+</div>`,
       );
       text.push(b.code, "");
     }
@@ -138,10 +141,10 @@ export function renderEmail(template: EmailTemplate, rawParams: unknown, baseUrl
   switch (template) {
     case "LOGIN_OTP": {
       const p = emailParamSchemas.LOGIN_OTP.parse(rawParams);
-      return withSubject(`${p.code} is your Plugo login code`, "Your login code", [
-        { p: "Enter this code to log in. It's valid for 10 minutes." },
+      return withSubject(`${p.code} is your Plugo login code`, "Sign in to Plugo", [
+        { p: "Sign in to Plugo — Use this one-time verification code to access your account as a Driver or Charging Provider." },
         { code: p.code },
-        { p: "If you didn't ask for this, you can ignore this email." },
+        { p: "This code expires in 10 minutes. Never share this code with anyone. If you didn't request this login, you can safely ignore this email." },
       ]);
     }
     case "BOOKING_CREATED_USER": {

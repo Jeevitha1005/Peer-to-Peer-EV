@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ShieldCheck, Smartphone } from "lucide-react";
+import { Banknote, CheckCircle2, Copy, ShieldCheck, Smartphone } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -23,12 +23,25 @@ type Props = {
 export function PayPanel({ booking, onChange, onExpire, onPayeeMismatch, busy }: Props) {
   const link = upiPayLink({ vpa: booking.payeeVpa, name: booking.payeeName, amountPaise: booking.amountPaise, reference: booking.reference });
   const [qr, setQr] = useState<string | null>(null);
+  const [method, setMethod] = useState<"UPI" | "CASH">("UPI");
+  const [cashConfirmed, setCashConfirmed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(`plugo_cash_booking_${booking.id}`) === "true";
+  });
 
   useEffect(() => {
     QRCode.toDataURL(link, { margin: 1, width: 240, errorCorrectionLevel: "M" })
       .then(setQr)
       .catch(() => setQr(null));
   }, [link]);
+
+  function confirmCashIntent() {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(`plugo_cash_booking_${booking.id}`, "true");
+    }
+    setCashConfirmed(true);
+    toast.success(`Cash payment selected. Show reference ${booking.reference} at the charger.`);
+  }
 
   async function copyVpa() {
     try {
@@ -54,7 +67,74 @@ export function PayPanel({ booking, onChange, onExpire, onPayeeMismatch, busy }:
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
+      <div className="grid grid-cols-2 gap-2 rounded-xl border bg-muted/40 p-1" role="tablist" aria-label="Payment method">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={method === "UPI"}
+          onClick={() => setMethod("UPI")}
+          className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors ${
+            method === "UPI" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Smartphone className="size-4" strokeWidth={1.75} />
+          Pay via UPI
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={method === "CASH"}
+          onClick={() => setMethod("CASH")}
+          className={`flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors ${
+            method === "CASH" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <Banknote className="size-4" strokeWidth={1.75} />
+          Cash at Charger
+        </button>
+      </div>
+
+      {method === "CASH" ? (
+        <div className="space-y-4 rounded-xl border bg-card p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-base font-semibold">Pay Cash Directly to Host</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Pay <strong className="text-foreground">{amount}</strong> in cash directly to{" "}
+                <strong className="text-foreground">{booking.payeeName}</strong> when you arrive at the charger.
+              </p>
+            </div>
+            <span className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
+              Ref: {booking.reference}
+            </span>
+          </div>
+
+          <div className="rounded-lg border bg-muted/40 p-3.5 text-sm space-y-1.5">
+            <p className="font-medium text-foreground">Cash Payment Instructions:</p>
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>Show your booking reference <code className="font-mono font-semibold text-foreground">{booking.reference}</code> to the charger host.</li>
+              <li>Hand over the exact amount due ({amount}) before plugging in.</li>
+              <li>The host will confirm your booking from their Provider Dashboard.</li>
+            </ul>
+          </div>
+
+          {cashConfirmed ? (
+            <div className="flex items-center gap-2.5 rounded-lg border border-primary/30 bg-accent p-3.5 text-sm text-accent-foreground">
+              <CheckCircle2 className="size-5 shrink-0 text-primary" strokeWidth={1.75} />
+              <span>
+                <strong>Cash payment selected.</strong> Pay {amount} at the charger and show reference{" "}
+                <strong className="font-mono">{booking.reference}</strong>.
+              </span>
+            </div>
+          ) : (
+            <Button type="button" onClick={confirmCashIntent} className="bg-brand-gradient h-11 w-full text-primary-foreground hover:opacity-95">
+              Confirm Cash Payment ({amount})
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-center">
         <div className="mx-auto hidden rounded-xl border bg-white p-2 sm:block">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element -- data URL
@@ -106,6 +186,8 @@ export function PayPanel({ booking, onChange, onExpire, onPayeeMismatch, busy }:
       <div className="border-t pt-5">
         <UtrForm bookingId={booking.id} onSubmitted={onChange} />
       </div>
+        </>
+      )}
     </div>
   );
 }
