@@ -23,8 +23,8 @@ async function Dashboard() {
 
   const stats = [
     { label: "Payments to check", value: summary.paymentsToCheck, money: false },
-    { label: "Upcoming bookings", value: summary.upcoming, money: false },
-    { label: "Live listings", value: summary.activeListings, money: false },
+    { label: "Today's bookings", value: summary.todayBookings, money: false },
+    { label: "Today's earnings", value: summary.todayEarningsPaise, money: true },
     { label: "Confirmed this month", value: summary.confirmedThisMonthPaise, money: true },
   ];
 

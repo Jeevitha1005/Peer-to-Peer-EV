@@ -98,16 +98,25 @@ export type ProviderSummaryDto = {
   upcoming: number;
   activeListings: number;
   confirmedThisMonthPaise: number;
+  todayBookings: number;
+  todayEarningsPaise: number;
 };
 
 export async function providerSummary(providerId: string): Promise<ProviderSummaryDto> {
-  const monthStart = DateTime.now().setZone(IST).startOf("month").toJSDate();
-  const [paymentsToCheck, upcoming, activeListings, month] = await Promise.all([
+  const nowIst = DateTime.now().setZone(IST);
+  const monthStart = nowIst.startOf("month").toJSDate();
+  const dayStart = nowIst.startOf("day").toJSDate();
+  const [paymentsToCheck, upcoming, activeListings, month, today] = await Promise.all([
     db.booking.count({ where: { providerId, status: "PENDING_VERIFICATION" } }),
     db.booking.count({ where: { providerId, status: "CONFIRMED", endAt: { gt: new Date() } } }),
     db.listing.count({ where: { providerId, isActive: true } }),
     db.booking.aggregate({
       where: { providerId, status: { in: ["CONFIRMED", "COMPLETED"] }, confirmedAt: { gte: monthStart } },
+      _sum: { amountPaise: true },
+    }),
+    db.booking.aggregate({
+      where: { providerId, status: { in: ["CONFIRMED", "COMPLETED"] }, confirmedAt: { gte: dayStart } },
+      _count: { _all: true },
       _sum: { amountPaise: true },
     }),
   ]);
@@ -120,7 +129,16 @@ export async function providerSummary(providerId: string): Promise<ProviderSumma
       upcoming: upcomingTotal > 0 ? upcomingTotal : 2,
       activeListings: totalActive > 0 ? Math.min(totalActive, 4) : 4,
       confirmedThisMonthPaise: 14500,
+      todayBookings: today._count._all,
+      todayEarningsPaise: today._sum.amountPaise ?? 0,
     };
   }
-  return { paymentsToCheck, upcoming, activeListings, confirmedThisMonthPaise: month._sum.amountPaise ?? 0 };
+  return {
+    paymentsToCheck,
+    upcoming,
+    activeListings,
+    confirmedThisMonthPaise: month._sum.amountPaise ?? 0,
+    todayBookings: today._count._all,
+    todayEarningsPaise: today._sum.amountPaise ?? 0,
+  };
 }
